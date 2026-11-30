@@ -1,4 +1,4 @@
-"""Regression tests for the five-risk audit; synthetic behavior, never detector AP."""
+"""Regression checks for stage execution and archive retention."""
 
 import copy
 import json
@@ -10,7 +10,7 @@ from unittest.mock import patch
 from test_invariants import Fixture
 from softcas.actions import Proposal
 from softcas.controller import Archive, Scored, Ridge, Selector, make_encoder
-from softcas.engine import run_stage, export_stage
+from softcas.engine import run_stage, export_stage, initial_state
 from softcas.proposals import ProposalFactory
 from softcas.resources import Cost, Ledger, ExecutionStopped
 from softcas.state import FitSettings, Structure
@@ -63,10 +63,14 @@ class RuntimeRiskRepairs(Fixture):
 
     def test_known_imports_are_trimmed_before_provider_samples_parents(self):
         self.c["archive_capacity"] = 2
-        low = self.state.lineage(saved="low", family="configuration")
-        high = self.state.lineage(saved="high", family="collaboration")
-        self.evaluator.scores[self.evaluator.key(self.backend, low, self.data.V)] = 0.8
-        self.evaluator.scores[self.evaluator.key(self.backend, high, self.data.V)] = 0.9
+        low = initial_state(self.backend, self.cache, self.state.z, self.state.h, 43)
+        high = initial_state(self.backend, self.cache, self.state.z, self.state.h, 44)
+        low = low.lineage(family="configuration")
+        high = high.lineage(family="collaboration")
+        low_key = self.evaluator.key(self.backend, low, self.data.V)
+        high_key = self.evaluator.key(self.backend, high, self.data.V)
+        self.assertNotEqual(low_key, high_key)
+        self.evaluator.scores.update({low_key: 0.8, high_key: 0.9})
         pools = []
 
         def provider(archive, attempt):

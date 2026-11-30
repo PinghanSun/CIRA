@@ -13,7 +13,7 @@ from softcas import cli, production
 from softcas.backend import Backend
 from softcas.cache import PackageCache
 from softcas.config import load_config
-from softcas.data import synthetic_split
+from softcas.data import random_tensor_split
 from softcas.diagnostics import configuration_composition
 from softcas.experiment import (
     join_physical_nodes,
@@ -398,7 +398,7 @@ class DiagnosticRepairTests(unittest.TestCase):
         )
         algorithm = load_config(cli.ROOT / "configs/fixture.json")
         splits = [
-            synthetic_split(role, "0", 1, "a", 11 + i)
+            random_tensor_split(role, "0", 1, "a", 11 + i)
             for i, role in enumerate(("D", "V", "T"))
         ]
         with tempfile.TemporaryDirectory() as folder:
@@ -450,7 +450,7 @@ class DiagnosticRepairTests(unittest.TestCase):
                 )
             self.assertEqual(result["V_choices"], {"empty": 0, "peer": 0})
             self.assertEqual(readouts, ["V"] * 4 + ["T"] * 4)
-            self.assertEqual(result["purpose"], "SYNTHETIC_BEHAVIOR_ONLY")
+            self.assertEqual(result["purpose"], "RANDOM_INPUT_BEHAVIOR_CHECK")
 
 
 if __name__ == "__main__":

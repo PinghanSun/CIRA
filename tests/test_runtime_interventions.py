@@ -4,6 +4,7 @@ import os
 import tempfile
 import threading
 import time
+from contextlib import ExitStack
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -76,9 +77,13 @@ class RuntimeInterventionTests(Fixture):
         package = self.package()
         service.publish(package)
         server = PeerServer(("127.0.0.1", 0), service, 3)
+        # Join request handlers on close so their final accounting is available.
+        server.daemon_threads = False
+        self.peer_cleanup = ExitStack()
+        self.addCleanup(self.peer_cleanup.close)
+        self.peer_cleanup.callback(server.server_close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
+        self.peer_cleanup.callback(server.shutdown)
         exchange = LiveExchange(
             "0",
             cache,
@@ -139,6 +144,7 @@ class RuntimeInterventionTests(Fixture):
             self.assertEqual(claims["a" * 64]["actual_payload_bytes"], len(p.wire) // 2)
             self.assertEqual(claims["a" * 64]["status"], "interrupted_at_half")
             self.assertEqual(exchange.acquire(p.hash, time.time()).hash, p.hash)
+        self.peer_cleanup.close()
         payloads = [
             x for x in service.records if x.get("leg", "").endswith(":payload:tx")
         ]

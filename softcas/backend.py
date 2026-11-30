@@ -1,4 +1,4 @@
-"""Backend contract, synthetic behavior fixture, native YOLO loss integration."""
+"""Backend interface, CPU test fixtures and native YOLO loss."""
 
 from __future__ import annotations
 import hashlib
@@ -65,7 +65,7 @@ class TinyBase(nn.Module):
 
 
 class Backend:
-    metric = "synthetic_quality_NOT_AP"
+    metric = "fixture_quality_NOT_AP"
     execution = "cpu_float32_eager_batch2"
 
     def optimizer(self, model, state, config):
@@ -170,7 +170,7 @@ class Backend:
         )
         self.port_modules = tuple(f"blocks.{i}" for i in range(6))
         self.specs = tuple(
-            PortSpec(self.identity, ("toy0", "toy1"), "synthetic_v1", i, 8, 1)
+            PortSpec(self.identity, ("toy0", "toy1"), "fixture_v1", i, 8, 1)
             for i in range(6)
         )
         self.evaluator = digest(

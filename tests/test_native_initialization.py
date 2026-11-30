@@ -1,4 +1,4 @@
-"""One CPU native-head preparation step on generated images, not a benchmark."""
+"""One CPU detector-head update on random image tensors."""
 
 import json
 import tempfile

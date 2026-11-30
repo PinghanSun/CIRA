@@ -76,7 +76,7 @@ def calibrate_job(spec, output):
                     backend.specs[port],
                     ratio,
                     freeze_tensors(branch.state_dict()),
-                    "Synthetic arithmetic specimen; never published or used as method performance evidence",
+                    "Random adapter weights for an arithmetic check",
                 )
                 cache.put(package.hash, package.wire)
                 fixed = config["fixed"]

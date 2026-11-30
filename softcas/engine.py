@@ -549,7 +549,7 @@ def run_stage(
                         from_stage_revision=a.kind != "import",
                     )
                 )
-            except (RuntimeError, OSError) as exc:
+            except (RuntimeError, ValueError, KeyError, OSError) as exc:
                 result = replace(
                     result,
                     state=parent.state,

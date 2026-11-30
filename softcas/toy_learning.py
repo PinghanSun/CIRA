@@ -32,7 +32,7 @@ class IdentityPortBase(nn.Module):
 
 
 class TeacherBackend(Backend):
-    metric = "synthetic_quality_NOT_AP"
+    metric = "fixture_quality_NOT_AP"
     execution = "cpu_float32_teacher_residual_fixture_v1"
 
     def __init__(self):
@@ -58,7 +58,7 @@ class TeacherBackend(Backend):
             {
                 "metric": self.metric,
                 "implementation": inspect.getsource(type(self)),
-                "scope": "SYNTHETIC_BEHAVIOR_ONLY_NOT_AP",
+                "scope": "RANDOM_INPUT_BEHAVIOR_CHECK_NOT_AP",
             }
         )
 
@@ -90,7 +90,7 @@ class TeacherBackend(Backend):
 def teacher_split(
     role, client, stage, domain, seed, batches=2, batch_size=4, target_direction=1.0
 ):
-    """Generate independent examples for the declared role and teacher domain."""
+    """Draw independent tensors for each role and teacher domain."""
     if role not in ("D", "V", "A", "T"):
         raise ValueError("A declared D/V/A/T role is required")
     if batches <= 0 or batch_size <= 0 or target_direction not in (-1.0, 1.0):
@@ -107,7 +107,7 @@ def teacher_split(
         values.append({"img": image, "target": target})
     manifest = canonical(
         {
-            "kind": "SYNTHETIC_TEACHER_NOT_AP",
+            "kind": "ANALYTIC_TEACHER_NOT_AP",
             "role": role,
             "seed": int(seed),
             "domain": str(domain),
@@ -186,7 +186,7 @@ def fitting_probe(backend, state, cache, D, V, steps=24, optimizer_settings=None
         for name, value in model.base.state_dict().items()
     )
     result = {
-        "purpose": "SYNTHETIC_BEHAVIOR_ONLY_NOT_AP",
+        "purpose": "RANDOM_INPUT_BEHAVIOR_CHECK_NOT_AP",
         "metric": backend.metric,
         "score_before": score_before,
         "score_after": score_after,

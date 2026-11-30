@@ -5,6 +5,8 @@ import tempfile
 import time
 import unittest
 from dataclasses import replace
+from fractions import Fraction
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 import numpy as np
@@ -22,7 +24,7 @@ from softcas.controller import (
     Selector,
     priority,
 )
-from softcas.data import StageData, synthetic_split, validate_registry
+from softcas.data import StageData, random_tensor_split, validate_registry
 from softcas.engine import Executor, initial_state, run_stage
 from softcas.evaluation import EvaluationCache, detection_ap
 from softcas.model import Adapter, PortComposition
@@ -57,7 +59,7 @@ class Fixture(unittest.TestCase):
         )
         self.data = StageData(
             *(
-                synthetic_split(r, "0", 1, "a", 10 + i)
+                random_tensor_split(r, "0", 1, "a", 10 + i)
                 for i, r in enumerate(("D", "V", "A"))
             )
         )
@@ -426,6 +428,21 @@ class ControllerAndStageTests(Fixture):
         self.assertEqual(priority(0, 0, 1, 0, Cost(B=1), Cost(B=0), 0, 0.1), 0)
         self.assertEqual(priority(0, 0, 1, 0, Cost(), Cost(), 0, 0.1), 10)
 
+    def test_priority_over_all_small_four_resource_budgets(self):
+        vectors = [(v, Cost(*v)) for v in product(range(3), repeat=4)]
+        for demand, estimate in vectors:
+            for budget, remaining in vectors:
+                pairs = list(zip(demand, budget))
+                expected = 0
+                if all(d <= b for d, b in pairs):
+                    largest = max((Fraction(d, b) for d, b in pairs if b), default=0)
+                    # Predicted gain plus exploration minus the parent gap is 1/2.
+                    expected = Fraction(1, 2) / (Fraction(1, 4) + largest)
+                actual = priority(0, 0.25, 0.5, 0.5, estimate, remaining, 0.5, 0.25)
+                self.assertAlmostEqual(
+                    actual, float(expected), msg=str((demand, budget))
+                )
+
     def test_archive_protection_and_seeded_tournament(self):
         archive = Archive(self.state, 0.5, 2, self.cache)
         best = self.state.lineage(id=1)
@@ -534,6 +551,36 @@ class ControllerAndStageTests(Fixture):
         self.assertTrue(result.actions[1]["parent_from_stage_revision"])
         self.assertTrue(result.actions[0]["child_retained"])
 
+    def test_denied_archive_pin_records_failed_attempt_and_zero_feedback(self):
+        key = self.put(self.package())
+        self.c["attempts"] = 1
+        pin = self.cache.pin
+
+        def deny_archive_member(token, members):
+            if token == "archive" and key in members:
+                raise ValueError("Pinned state violates donor policy")
+            return pin(token, members)
+
+        with patch.object(self.cache, "pin", side_effect=deny_archive_member):
+            result = run_stage(
+                self.backend,
+                self.state,
+                self.data,
+                self.cache,
+                self.exchange,
+                self.ledger,
+                self.c,
+                proposal_provider=lambda archive, n: [self.proposal("add", add=key)],
+            )
+        (row,) = result.actions
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("archive persistence", row["error"])
+        self.assertEqual(row["gain"], 0.0)
+        self.assertEqual(row["predictor_n_after"], 1)
+        self.assertEqual(row["archive_after"], [self.state.hash])
+        self.assertEqual(result.deployed.hash, self.state.hash)
+        self.assertFalse(result.published)
+
     def test_collaboration_release_does_not_republish_unchanged_local_or_peer(self):
         key = self.put(self.package())
         self.c["attempts"] = 1
@@ -638,7 +685,7 @@ class EvaluationAndReportingTests(Fixture):
         )
         self.assertTrue(reused)
         self.assertEqual(self.ledger.used["search"].E, 1)
-        data2 = synthetic_split("V", "0", 1, "a", 88)
+        data2 = random_tensor_split("V", "0", 1, "a", 88)
         self.evaluator.evaluate(self.backend, history, self.cache, data2, self.ledger)
         self.assertEqual(self.ledger.used["search"].E, 2)
         self.backend.execution += "changed"
@@ -785,7 +832,12 @@ class EvaluationAndReportingTests(Fixture):
             )
             with self.assertRaises(ValueError):
                 export_tables(
-                    [{"purpose": "SYNTHETIC_BEHAVIOR_ONLY", "metric": "AP50:95"}],
+                    [
+                        {
+                            "purpose": "RANDOM_INPUT_BEHAVIOR_CHECK",
+                            "metric": "AP50:95",
+                        }
+                    ],
                     folder,
                 )
 

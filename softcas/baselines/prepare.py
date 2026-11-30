@@ -30,9 +30,7 @@ def run(spec):
             "Bind actual detector architecture/dataset/AP triples with explicit metric units"
         )
     if data.get("scope") != "native_detector_preparation":
-        raise ValueError(
-            "Numerical-policy or synthetic triples cannot become native preparation evidence"
-        )
+        raise ValueError("Native preparation requires observed architecture triples")
     device = spec.get("device")
     if not device:
         raise ValueError("Fill the actual preparation device")

@@ -6,6 +6,7 @@ import copy
 import hashlib
 import importlib.metadata
 import json
+import math
 import platform
 import sys
 import time
@@ -15,7 +16,7 @@ import torch
 from .backend import Backend, YoloBackend, work
 from .cache import PackageCache, ContactExchange
 from .config import load_config, validate_config, METHODS, ABLATIONS
-from .data import StageData, synthetic_split, load_detection_stage
+from .data import StageData, random_tensor_split, load_detection_stage
 from .engine import initial_state, run_stage, export_stage
 from .evaluation import EvaluationCache
 from .resources import Cost, Ledger, TransferJournal
@@ -85,7 +86,7 @@ def demo(config, output, stages=2, clients=2):
             domain = str(orders[client][stage - 1])
             data = StageData(
                 *(
-                    synthetic_split(
+                    random_tensor_split(
                         r,
                         str(client),
                         stage,
@@ -152,7 +153,7 @@ def demo(config, output, stages=2, clients=2):
             )
 
             for past_domain in orders[client][:stage]:
-                split = synthetic_split(
+                split = random_tensor_split(
                     "T",
                     str(client),
                     0,
@@ -177,13 +178,13 @@ def demo(config, output, stages=2, clients=2):
                         "first_stage": orders[client].index(past_domain) + 1,
                         "score": score,
                         "metric": backend.metric,
-                        "purpose": "SYNTHETIC_BEHAVIOR_ONLY",
+                        "purpose": "RANDOM_INPUT_BEHAVIOR_CHECK",
                     }
                 )
     endpoints = export_matrix(output, rows, {str(i) for i in range(clients)})
     write_csv(output / "stage_resources.csv", stage_rows, tuple(stage_rows[0]))
     summary = {
-        "purpose": "SYNTHETIC_BEHAVIOR_ONLY",
+        "purpose": "RANDOM_INPUT_BEHAVIOR_CHECK",
         "metric": backend.metric,
         "method": config["method"],
         "ablation": config["ablation"],
@@ -202,13 +203,31 @@ def demo(config, output, stages=2, clients=2):
     return summary
 
 
-def yolo_smoke(checkpoint, output, image=None):
+def yolo_smoke(checkpoint, output, image=None, detector_config=None):
     from ultralytics import YOLO
+    from .paper_protocol import DETECTORS
 
-    labels = tuple(YOLO(str(checkpoint)).model.names.values())
+    detector = YOLO(str(checkpoint)).model
+    labels = tuple(detector.names.values())
+    if detector_config is not None:
+        ports = json.loads(Path(detector_config).read_text(encoding="utf-8-sig"))[
+            "ports"
+        ]
+    else:
+        # Ultralytics may store the base YAML name without its scale suffix.
+        stem = Path(detector.yaml.get("yaml_file", "")).stem.lower()
+        architecture = next(
+            (name for name in DETECTORS if stem in (name.lower(), name.lower()[:-1])),
+            None,
+        )
+        if architecture is None:
+            raise ValueError(
+                "Pass --detector-config for this checkpoint's feature ports"
+            )
+        ports = DETECTORS[architecture]["modules"]
     backend = YoloBackend(
         checkpoint,
-        (2, 4, 6, 8, 15, 18),
+        ports,
         labels,
         "interface_smoke_rgb_resize64_no_formal_preprocessing",
         64,
@@ -236,7 +255,7 @@ def yolo_smoke(checkpoint, output, image=None):
         backend.specs[2],
         1 / 16,
         freeze_tensors(donor.state_dict()),
-        "SYNTHETIC_INTERFACE_ONLY",
+        "RANDOM_ADAPTER_INTERFACE_CHECK",
     )
     cache.put(package.hash, package.wire)
     state = replace(state, C=(package.hash,), beta=((package.hash, 0),))
@@ -274,7 +293,7 @@ def yolo_smoke(checkpoint, output, image=None):
     from .data import Split
 
     selection_probe = Split(
-        "V", "interface", 1, "probe", (batch,), "SYNTHETIC_BOX_NOT_BENCHMARK"
+        "V", "interface", 1, "probe", (batch,), "FIXED_BOX_INTERFACE_CHECK"
     )
     decoder_score = backend.score(model, selection_probe)
     finite_grad = all(
@@ -289,7 +308,7 @@ def yolo_smoke(checkpoint, output, image=None):
         torch.equal(v, original[k]) for k, v in model.base.state_dict().items()
     )
     report = {
-        "purpose": "REAL_CHECKPOINT_INTERFACE_ONLY_SYNTHETIC_BOX_NOT_PERFORMANCE",
+        "purpose": "REAL_CHECKPOINT_FIXED_BOX_INTERFACE_ONLY",
         "checkpoint": str(checkpoint),
         "checkpoint_sha256": backend.identity,
         "image": str(image) if image else None,
@@ -308,7 +327,14 @@ def yolo_smoke(checkpoint, output, image=None):
         "ports": [asdict(s) for s in backend.specs],
         "environment": environment(),
     }
-    if not finite_grad or not base_unchanged or not nonzero:
+    if not (
+        finite_grad
+        and base_unchanged
+        and nonzero
+        and all(math.isfinite(loss) for loss in losses)
+        and report["external_parameters_and_gate_frozen"]
+        and report["complete_detector_ap_interface_executed"]
+    ):
         raise RuntimeError("YOLO native loss/freeze smoke failed")
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -349,7 +375,9 @@ def main():
         print(json.dumps(environment(), indent=2))
         return
     if args.command == "yolo-smoke":
-        report = yolo_smoke(args.checkpoint, args.output, args.image)
+        report = yolo_smoke(
+            args.checkpoint, args.output, args.image, args.detector_config
+        )
         print(
             json.dumps(
                 {

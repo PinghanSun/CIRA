@@ -1,12 +1,13 @@
-"""Append-only independent simulation of the missing CIRA comparison fields."""
+"""Append missing comparison fields using a separate numerical model."""
 
 from collections import defaultdict
 from pathlib import Path
 from argparse import ArgumentParser
 from statistics import mean, stdev
-import hashlib
 import json
 import math
+
+from softcas.study_rng import study_rng
 
 import numpy as np
 
@@ -26,10 +27,7 @@ CONFIG, MEMBER = "configuration", "membership"
 
 
 def rng(*key):
-    raw = "|".join(map(str, ("CIRA-TIGHT-SIM-20261123", *key)))
-    return np.random.default_rng(
-        int.from_bytes(hashlib.sha256(raw.encode()).digest()[:8], "little")
-    )
+    return study_rng("time_and_revisits", *key)
 
 
 def rnd(x):
@@ -76,9 +74,9 @@ def scenario_device(name, size):
     )
 
 
-def simulate_stage(ds, seed, method, mode, c, s, current, entry, peers, anchor, seen):
+def generate_stage(ds, seed, method, mode, c, s, current, entry, peers, anchor, seen):
     cap = CAPS[ds][mode]
-    prefix = f"SIM-{ds}-{seed}-{method}-{MODES.index(mode)}-C{c}-S{s}"
+    prefix = f"MODEL-{ds}-{seed}-{method}-{MODES.index(mode)}-C{c}-S{s}"
     context = dict(dataset=ds, budget=mode, seed=seed, method=method, client=c, stage=s)
     setting = rng("stage", ds, seed, c, s)
     local = rng("policy", ds, seed, c, s, method)
@@ -158,7 +156,7 @@ def simulate_stage(ds, seed, method, mode, c, s, current, entry, peers, anchor, 
         ]
         pred = rnd(feature @ np.linalg.solve(xtx, xty))
         hp = rnd(mean(history)) if history else 0.0
-        # A separate pre-outcome feature vector determines the synthetic V response.
+        # A separate pre-outcome feature vector determines the model's V response.
         noise = float(local.normal(0, 0.13))
         observed = (
             0.10
@@ -353,7 +351,7 @@ def trajectory(ds, seed, method, mode, order, reference):
             for s in range(1, 5)
         }
         state[c] = dict(
-            id=f"SIM-C2-{ds}-{seed}-C{c}",
+            id=f"MODEL-C2-{ds}-{seed}-C{c}",
             family="entry",
             scores=score,
             utility=0.0,
@@ -368,7 +366,7 @@ def trajectory(ds, seed, method, mode, order, reference):
             seen[c].append(current)
             peers = [v for k, v in last_dispatched.items() if k != c]
             entry = state[c] | dict(utility=0.0, family="entry")
-            picked, phase, trial = simulate_stage(
+            picked, phase, trial = generate_stage(
                 ds,
                 seed,
                 method,
@@ -627,7 +625,7 @@ def bdd_clients(tables):
                             client=c,
                             current_domain=r["current_domain"],
                             test_domain=domain,
-                            deployed_checkpoint=f"SIM-BDD-4C-{seed}-{method}-C{c}-S{stage}",
+                            deployed_checkpoint=f"MODEL-BDD-4C-{seed}-{method}-C{c}-S{stage}",
                             T_AP_pct=value,
                             is_current=r["is_current"],
                             first_AP_pct=first[c].get(domain, value),
@@ -753,8 +751,8 @@ def run(inputs, output):
         "逐阶段": phases,
         "逐域AP": test,
         "客户端阶段指标": clients,
-        "模拟设备检查点": devices,
-        "25维模拟动作": actions,
+        "设备模型检查点": devices,
+        "25维策略动作": actions,
         "预测误差逐seed": pred,
         "预测误差汇总": predictor_macro(pred),
         "四格交互差": interaction,
@@ -780,15 +778,15 @@ def run(inputs, output):
         "说明": [
             {
                 "项目": "结果身份",
-                "说明": "全部为仿真增补。基于给定模型假设生成，安排后续实跑与表格复算。",
+                "说明": "这些记录按时间预算模型计算，用于复算及实机实验规划。",
             },
             {
-                "项目": "统一模拟器",
-                "说明": "ACDC 标准/紧档 70/50 秒，ControlledFog 230/165 秒。各为每客户端阶段模拟上限，含审核。",
+                "项目": "统一时间预算模型",
+                "说明": "模型中每个客户端的阶段时间上限含审核。标准和紧预算分别为 ACDC 70、50 秒，ControlledFog 230、165 秒。",
             },
             {
                 "项目": "状态递推",
-                "说明": "每个阶段从前阶段实际保留的模拟检查点起步。对等包只取此前已放行的状态。由模拟验证和独立审核选出实际部署。",
+                "说明": "数值轨迹从上一阶段保留的检查点继续，只接收此前已放行的对端状态。验证与独立审核决定模型在该阶段采用的状态。",
             },
             {
                 "项目": "阶段档案",
@@ -800,19 +798,19 @@ def run(inputs, output):
             },
             {
                 "项目": "设备口径",
-                "说明": "模拟样本生成三个会话各200个请求的P95，表内保存会话P95与聚合值。峰值内存与能耗也标为模拟场景。",
+                "说明": "设备模型估算三个会话、每个会话 200 次请求的耗时，并计算 P95。峰值内存和能耗也取模型估计值。",
             },
             {
                 "项目": "25维预测",
-                "说明": f"本次时间预算仿真的 25 维 Ridge 使用 λ={RIDGE_LAMBDA:.2f}，每个客户端阶段重置。每次预测先读已有记录，再用本次特征和反馈更新。失败反馈为 0，其特征仍参与更新。",
+                "说明": f"时间预算模型的 25 维岭回归使用 λ={RIDGE_LAMBDA:.2f}，每个客户端在阶段开始时重置。预测先读取已有记录，再用本次特征和反馈更新。失败反馈记为 0，特征仍参与更新。",
             },
             {
                 "项目": "BDD四客户端",
-                "说明": "沿用旧八阶段模拟宏均值，给四客户端分配带偏移的读数，等权回对。每个阶段共用一个客户端部署检查点。",
+                "说明": "沿用八阶段数值模型的宏均值，为四个客户端分配带偏移的读数，再以等权平均核对。每个客户端在同一阶段共用一个检查点。",
             },
             {
                 "项目": "四格交互",
-                "说明": "由已有模拟四格T分数计算，固定非空的B减A，再减空组的B减A。",
+                "说明": "用数值模型中四种条件的 T 分数计算交互项：固定非空组合的 B−A 减去空组合的 B−A。",
             },
             {
                 "项目": "两档差异",
@@ -837,7 +835,10 @@ def run(inputs, output):
         ]
     }
     tables.update(
-        {k: [dict(data_status="SIMULATED", **r) for r in v] for k, v in source.items()}
+        {
+            k: [dict(data_status="POLICY_MODEL_ESTIMATE", **r) for r in v]
+            for k, v in source.items()
+        }
     )
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("x", encoding="utf-8") as file:

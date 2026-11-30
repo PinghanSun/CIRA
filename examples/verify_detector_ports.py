@@ -6,6 +6,7 @@ import copy, gc, hashlib, json, sys, traceback
 import torch
 
 from softcas.detector_baselines import new_detector, _load_batch
+from softcas.paper_protocol import DETECTORS
 from softcas.baselines.common import Batches, DetectorTask, model_digest
 from softcas.baselines.dpfl import DPFL
 from softcas.baselines.dspodfl import DSpodFL
@@ -26,9 +27,7 @@ from softcas.baselines.runner import source_identity
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--manifest", required=True)
 parser.add_argument("--output", required=True)
-parser.add_argument(
-    "--architecture", choices=["YOLOv8n", "YOLO11n", "YOLO26n"], default="YOLOv8n"
-)
+parser.add_argument("--architecture", choices=tuple(DETECTORS), default="YOLOv8n")
 parser.add_argument("--device", required=True)
 parser.add_argument("--clients", type=int, choices=[2, 4], default=4)
 args = parser.parse_args()
@@ -44,11 +43,6 @@ architecture = args.architecture
 count = args.clients
 if len(manifest["clients"]) < count:
     raise ValueError("Not enough explicit probe clients")
-port_map = {
-    "YOLOv8n": [2, 4, 6, 8, 15, 18],
-    "YOLO11n": [4, 6, 10, 16, 19, 22],
-    "YOLO26n": [4, 6, 10, 16, 19, 22],
-}
 torch.set_num_threads(2)
 torch.manual_seed(221)
 fit = []
@@ -153,7 +147,7 @@ def create(name, models):
         )
         return PerFedSDENAS(
             models,
-            port_indices=port_map[architecture],
+            port_indices=DETECTORS[architecture]["modules"],
             generator=generator,
             dataset_descriptors=[torch.zeros(3)] * count,
             learning_rate=1e-4,
@@ -242,12 +236,16 @@ for name in [
         with torch.no_grad():
             for i in range(count):
                 prediction = predict_client(i)
-                assert all(torch.isfinite(value).all() for value in prediction)
-                for before, after in zip(before_predictions[i], prediction):
+                if not all(torch.isfinite(value).all() for value in prediction):
+                    raise ValueError("Nonfinite detector prediction after reload")
+                for before, after in zip(
+                    before_predictions[i], prediction, strict=True
+                ):
                     torch.testing.assert_close(before, after, rtol=1e-5, atol=1e-5)
-        assert all(
+        if not all(
             model_digest(model) != old for model, old in zip(policy.models, initial)
-        )
+        ):
+            raise ValueError("A client model did not update")
         report["checks"][name] = {
             "status": "passed",
             "rounds": 2,

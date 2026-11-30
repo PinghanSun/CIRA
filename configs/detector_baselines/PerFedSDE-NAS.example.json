@@ -34,12 +34,12 @@
   "evaluation_batch_size": 1,
   "options": {
     "port_indices": [
-      2,
       4,
       6,
-      8,
+      9,
       15,
-      18
+      18,
+      21
     ],
     "learning_rate": 0.0001,
     "search_iterations": 1,

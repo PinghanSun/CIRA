@@ -62,6 +62,8 @@ def compile_matrix(matrix, bindings, config_root, output):
         try:
             extra_inputs = []
             r = row["recipe"]
+            if row["id"] != digest(r):
+                raise ValueError("Job ID does not match the experiment recipe")
             key = "/".join(
                 map(str, (r["dataset"], r["detector"], r["initialization"], r["seed"]))
             )

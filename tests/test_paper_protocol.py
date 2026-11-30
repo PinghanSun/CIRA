@@ -25,6 +25,24 @@ torch.set_num_threads(1)
 
 
 class CurrentProtocolTests(unittest.TestCase):
+    def test_detector_examples_follow_registered_ports(self):
+        from softcas.paper_protocol import DETECTORS
+
+        configs = ROOT / "configs"
+        for name, spec in DETECTORS.items():
+            example = json.loads(
+                (configs / f"detector_{name}.example.json").read_bytes()
+            )
+            self.assertEqual(example["ports"], spec["modules"])
+        generic = json.loads((configs / "detector.example.json").read_bytes())
+        self.assertEqual(generic["ports"], DETECTORS["YOLOv8n"]["modules"])
+        nas = json.loads(
+            (configs / "detector_baselines/PerFedSDE-NAS.example.json").read_bytes()
+        )
+        self.assertEqual(
+            nas["options"]["port_indices"], DETECTORS[nas["detector"]]["modules"]
+        )
+
     def test_receiver_study_keeps_the_pilot_separate_and_pairs_each_arm(self):
         from softcas.paper_protocol import build_receiver_study
         from softcas.state import digest
@@ -116,6 +134,15 @@ class CurrentProtocolTests(unittest.TestCase):
             Path(t, "keep.txt").write_text("keep")
             with self.assertRaises(FileExistsError):
                 export(t, ROOT / "configs")
+
+    def test_compile_blocks_an_edited_recipe_with_a_stale_job_id(self):
+        matrix = build_matrix(blocks=["BDD"])
+        row = matrix["jobs"][0]
+        row["recipe"]["seed"] += 1
+        with tempfile.TemporaryDirectory() as folder:
+            plan = compile_matrix(matrix, {}, ROOT / "configs", folder)
+        blocked = {item["id"]: item["reason"] for item in plan["blocked"]}
+        self.assertIn("Job ID does not match", blocked[row["id"]])
 
     def test_known_identity_is_not_a_scene_independence_claim(self):
         r = {

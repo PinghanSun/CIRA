@@ -10,6 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 import torch
 from softcas.cli import environment
+from softcas.config import METHODS, ABLATIONS
 from softcas.controller import Ridge
 from softcas.state import State, Package, canonical
 from softcas.tables import export_tables
@@ -23,22 +24,67 @@ def sha(path):
 
 
 def check_suite(path):
+    if not __debug__:
+        raise RuntimeError("Run verification with Python assertions enabled")
     summaries = json.loads((path / "suite.json").read_bytes())
-    assert len(summaries) == 12
+    variants = {(m, "none") for m in METHODS} | {("softcas", a) for a in ABLATIONS}
+    assert len(summaries) == len(variants)
+    assert {(s["method"], s["ablation"]) for s in summaries} == variants
+    expected_stages = {}
+    labels = {}
+    for summary in summaries:
+        variant = (summary["method"], summary["ablation"])
+        labels[variant] = (summary["purpose"], summary["metric"])
+        folder = path / "__".join(variant)
+        assert json.loads((folder / "summary.json").read_bytes()) == summary
+        clients = len(summary["source_serving"])
+        stage_count = len(summary["endpoints"])
+        assert clients > 0 and stage_count > 0
+        assert summary["events"] == clients * stage_count
+        for client in range(clients):
+            for stage in range(1, stage_count + 1):
+                expected_stages[
+                    folder / f"client{client}" / f"stage{stage}" / "stage.json"
+                ] = variant
+    assert set(path.glob("*/client*/stage*/stage.json")) == expected_stages.keys()
     attempts, failures, stages, flags = 0, 0, 0, []
-    for stage_file in sorted(path.glob("*/client*/stage*/stage.json")):
+    for stage_file, variant in sorted(expected_stages.items()):
         directory = stage_file.parent
         info = json.loads(stage_file.read_bytes())
-        assert info["purpose"] == "SYNTHETIC_BEHAVIOR_ONLY"
-        assert info["metric"] == "synthetic_quality_NOT_AP"
+        purpose, metric = labels[variant]
+        assert (info["purpose"], info["metric"]) == (purpose, metric)
+        assert info["config"]["purpose"] == purpose
+        assert info["runtime_identity"]["device"] == "cpu_fixture"
+        if purpose.endswith("_INPUT_BEHAVIOR_CHECK"):
+            assert info["execution"] == "cpu_float32_eager_batch2"
+            assert metric == "fixture_quality_NOT_AP"
+        else:
+            # Earlier CPU fixtures used the same source name in both labels.
+            source = purpose.removesuffix("_BEHAVIOR_ONLY")
+            assert source and source != purpose and source.isupper()
+            assert metric == f"{source.lower()}_quality_NOT_AP"
+        stage = int(directory.name.removeprefix("stage"))
+        if stage > 1:
+            previous = directory.parent / f"stage{stage - 1}" / "stage.json"
+            assert info["incumbent"] == json.loads(previous.read_bytes())["deployed"]
         config = info["config"]
+        assert (config["method"], config["ablation"]) == variant
         rows = [
             json.loads(line)
             for line in (directory / "actions.jsonl").read_bytes().splitlines()
         ]
         assert len(rows) <= config["attempts"]
         assert info["actual"]["search"]["E"] <= 1 + len(rows)
-        assert info["audit"]["deployed"] == info["deployed"]
+        audit = info["audit"]
+        assert audit["deployed"] == info["deployed"]
+        assert audit["incumbent"] == info["incumbent"]
+        if audit["released"]:
+            assert audit["locked"] == info["champion"] == info["deployed"]
+            assert audit["device_pass"] and audit["difference"] >= audit["threshold"]
+            assert not any(info["violations"].values())
+        else:
+            assert info["deployed"] == info["incumbent"]
+            assert not info["published"]
         assert (
             State.load(directory / "checkpoints" / (info["deployed"] + ".json")).hash
             == info["deployed"]
@@ -50,16 +96,27 @@ def check_suite(path):
             assert math.isclose(mu, row["prediction"], abs_tol=1e-10, rel_tol=1e-8)
             assert math.isclose(s, row["coverage"], abs_tol=1e-10, rel_tol=1e-8)
             assert row["predictor_n_before"] == ridge.n
+            retained = set(row["archive_after"])
+            assert (
+                len(retained) == len(row["archive_after"]) <= config["archive_capacity"]
+            )
+            assert {info["incumbent"], row["champion_after"]} <= retained
             if row["status"] == "failed":
                 assert row["gain"] == 0 and row["child"] == row["parent"]
+                assert row["score"] is None
+                assert row["child_retained"] is None
+                assert row["champion_before"] == row["champion_after"]
                 failures += 1
             else:
+                assert row["status"] == "complete" and math.isfinite(row["score"])
+                assert row["child_retained"] == (row["child"] in retained)
                 assert math.isclose(
                     row["gain"],
                     row["child_utility"] - row["parent_utility"],
                     abs_tol=1e-12,
                 )
             ridge.update(row["features"], row["gain"])
+            assert row["predictor_n_after"] == ridge.n
         events = [
             json.loads(line)
             for line in (directory / "ledger.jsonl").read_bytes().splitlines()
@@ -84,9 +141,9 @@ def check_suite(path):
         )
         stages += 1
         attempts += len(rows)
-    assert stages == 48
+    assert attempts == sum(s["attempts"] for s in summaries)
     return {
-        "variants": 12,
+        "variants": len(variants),
         "client_stages": stages,
         "attempts": attempts,
         "observed_failures": failures,
@@ -122,9 +179,11 @@ def main(argv=None):
     )
     parser.add_argument(
         "--suite",
-        help="Optional explicit SYNTHETIC_BEHAVIOR_ONLY fixture suite to replay",
+        help="CPU fixture suite to replay",
     )
     args = parser.parse_args(argv)
+    if not __debug__:
+        parser.error("Run verification with Python assertions enabled")
     output = Path(args.output).resolve()
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise FileExistsError(

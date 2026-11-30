@@ -168,7 +168,7 @@ class FormalContextTests(unittest.TestCase):
             self.assertIs(profile.call_args.args[2], True)
 
     def test_trajectory_forwards_formal_to_online_roles_and_remote_release(self):
-        from softcas.data import synthetic_split
+        from softcas.data import random_tensor_split
 
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -188,7 +188,7 @@ class FormalContextTests(unittest.TestCase):
             state = SimpleNamespace(C=())
 
             def split_loader(*args, **kwargs):
-                return synthetic_split(args[3], "0", 1, "fog", 1)
+                return random_tensor_split(args[3], "0", 1, "fog", 1)
 
             with (
                 patch("softcas.experiment.YoloBackend", return_value=backend),

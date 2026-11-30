@@ -104,7 +104,7 @@ def main():
             oldproto = np.stack(
                 [ff["D"][0][k, old_domain[k]].mean(axis=0) for k in range(4)]
             )
-            sim = (
+            similarity = (
                 proto
                 @ oldproto.T
                 / np.maximum(
@@ -113,8 +113,8 @@ def main():
                     1e-8,
                 )
             )
-            sim[np.arange(4), np.arange(4)] = -1e9
-            donors = sim.argmax(axis=1)
+            similarity[np.arange(4), np.arange(4)] = -1e9
+            donors = similarity.argmax(axis=1)
             for cl in range(4):
                 E = WW[donors[cl]]
                 Ddata = pick(ff["D"], cl, domains[cl])

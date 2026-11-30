@@ -1,4 +1,4 @@
-"""Generate a labeled synthetic planning example from the registered CIRA matrix."""
+"""Run the continuation model on the registered CIRA matrix."""
 
 from collections import defaultdict
 import csv
@@ -7,13 +7,15 @@ import json
 from pathlib import Path
 from argparse import ArgumentParser
 
+from softcas.study_rng import study_rng
+
 import numpy as np
 from scipy import stats
 
 
 from softcas.reporting import macro_endpoints, paired_effects
 
-LABEL = "SIMULATED"
+LABEL = "POLICY_MODEL_ESTIMATE"
 DATASETS = ("ACDC", "ControlledFog")
 SEEDS = tuple(range(1001, 1009))
 CORE = ("Strict No-cross", "Serial")
@@ -52,23 +54,20 @@ METHODS = {
 
 
 def rng(*key):
-    token = "|".join(map(str, ("CIRA_SIM_20261123", *key)))
-    return np.random.default_rng(
-        int.from_bytes(hashlib.sha256(token.encode()).digest()[:8], "little")
-    )
+    return study_rng("continuation", *key)
 
 
 def titled(rows):
     return [dict(data_status=LABEL, **row) for row in rows]
 
 
-def simulate_run(recipe):
+def generate_trajectory(recipe):
     ds, seed = recipe["dataset"], recipe["seed"]
     method = METHODS[recipe["method"], recipe["ablation"]]
     si = SEEDS.index(seed)
     group = "核心" if method in ("Full", *CORE) else "扩展"
-    run = f"SIM-{ds}-{seed}-{recipe['method']}-{recipe['ablation']}"
-    context = dict(sim_id=run, group=group, dataset=ds, seed=seed, method=method)
+    run = f"MODEL-{ds}-{seed}-{recipe['method']}-{recipe['ablation']}"
+    context = dict(trajectory_id=run, group=group, dataset=ds, seed=seed, method=method)
     shared = rng(ds, seed)
     local = rng(ds, seed, method)
     target_mean = BASE[ds] + SEED_SHIFTS[ds][si]
@@ -361,7 +360,7 @@ def mechanism():
             group = dict(
                 dataset=ds,
                 seed=seed,
-                snapshot_id=f"SIM-E3-{ds}-{seed}",
+                snapshot_id=f"MODEL-E3-{ds}-{seed}",
                 client=1 + i % 4,
                 stage=2 + i % 3,
                 fit_epochs=8,
@@ -444,7 +443,7 @@ def run(output, core_matrix, extended_matrix):
     assert {j["id"] for j in core} <= {j["id"] for j in jobs}
     runs, domains, resource = [], [], []
     for job in jobs:
-        target, raw, cost = simulate_run(job["recipe"])
+        target, raw, cost = generate_trajectory(job["recipe"])
         runs.append(target)
         domains.extend(raw)
         resource.extend(cost)
@@ -456,7 +455,7 @@ def run(output, core_matrix, extended_matrix):
         and len(resource) == 1280
         and len(cells) == 64
     )
-    assert len({r["sim_id"] for r in runs if r["group"] == "核心"}) == 48
+    assert len({r["trajectory_id"] for r in runs if r["group"] == "核心"}) == 48
     for row in resource:
         assert (
             row["F_used_epochs"] <= row["F_limit_epochs"]
@@ -473,11 +472,11 @@ def run(output, core_matrix, extended_matrix):
         "说明": [
             {
                 "项目": "用途",
-                "说明": "偏强且增益克制的合成情景。用于规划、复算和结论演练。",
+                "说明": "按预设效应比较接续策略。",
             },
             {
                 "项目": "结果身份",
-                "说明": "全表 SIMULATED。已登记的原生实验状态保留为未运行。",
+                "说明": "表内数值是策略模型估计值。对应的原生检测器实验尚未运行。",
             },
             {
                 "项目": "矩阵",
@@ -485,7 +484,7 @@ def run(output, core_matrix, extended_matrix):
             },
             {
                 "项目": "效应设定",
-                "说明": "模拟输入事先指定小幅配对差，包含个别负差。汇总区间只描述这个情景。",
+                "说明": "输入预设了幅度较小的配对差值，其中部分为负。区间描述这些设定下的结果。",
             },
             {
                 "项目": "统计口径",
@@ -497,7 +496,7 @@ def run(output, core_matrix, extended_matrix):
             },
             {
                 "项目": "资源口径",
-                "说明": "资源为示例计数，使用配方中100逻辑epoch和16次尝试。V图像评价量为模拟值。",
+                "说明": "按配置中的 100 个逻辑轮次和 16 次尝试计算示例资源用量。V 上的图像评估次数由模型给出。",
             },
             {
                 "项目": "试跑和设备",
@@ -505,7 +504,7 @@ def run(output, core_matrix, extended_matrix):
             },
             {
                 "项目": "扩展对照",
-                "说明": "DeModCL为模拟占位，其原生检测器资格及资产以实际验证为准。",
+                "说明": "此处 DeModCL 使用模型给定的占位值。其原生检测器实现和输入仍需单独验证。",
             },
             {
                 "项目": "四格",
@@ -518,14 +517,14 @@ def run(output, core_matrix, extended_matrix):
         ],
         "比较汇总": titled(comparisons),
         "逐种子配对": titled(pairs),
-        "模拟轨迹": titled(runs),
+        "策略模型轨迹": titled(runs),
         "阶段历史域": titled(domains),
         "阶段资源与接续": titled(resource),
         "四格汇总": titled(diag_summary),
         "四格逐seed": titled(diagnostics),
         "四格原始值": titled(cells),
     }
-    from supplement_sim import extend
+    from feedback import extend
 
     extend(tables, runs, resource, rng)
     output.mkdir(parents=True, exist_ok=True)

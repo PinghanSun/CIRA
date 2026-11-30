@@ -276,6 +276,27 @@ class NativeMetadataTests(unittest.TestCase):
 
         self.assertTrue(validate_native_metadata(self.job, self.config))
 
+    def test_registered_detector_checks_port_and_class_order(self):
+        from softcas.paper_protocol import DETECTORS, LABELS
+        from softcas.study_execution import validate_native_metadata
+
+        job = {**self.job, "detector": "YOLOv8n"}
+        detector = json.loads(self.detector.read_bytes())
+        detector["ports"] = DETECTORS["YOLOv8n"]["modules"]
+        self.detector.write_bytes(canonical(detector))
+        self.assertTrue(validate_native_metadata(job, self.config))
+        for changed in (
+            {"ports": list(reversed(detector["ports"]))},
+            {"labels": list(reversed(LABELS))},
+        ):
+            with self.subTest(changed=changed):
+                self.detector.write_bytes(canonical({**detector, **changed}))
+                if "labels" in changed:
+                    registry = json.loads(self.registry.read_bytes())
+                    self.registry.write_bytes(canonical({**registry, **changed}))
+                with self.assertRaisesRegex(ValueError, "registered detector"):
+                    validate_native_metadata(job, self.config)
+
     def test_unvalidated_or_wrong_base_cost_profile_blocks_readiness(self):
         from softcas.study_execution import validate_native_metadata
 

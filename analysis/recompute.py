@@ -6,7 +6,7 @@ from hashlib import sha256
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import mean, stdev
-from math import isclose, sqrt
+from math import exp, isclose, sqrt
 import json
 
 
@@ -116,12 +116,25 @@ def allocations():
 def r1000():
     rows = read("r1000_endpoints.csv")
     by_cell = group(rows, "dataset", "profile", "method")
-    assert len(by_cell) == 84 and all(len(g) == 5 for g in by_cell.values())
-    for published in read("table2_printed_reference.csv"):
-        cell = by_cell[key(published, "dataset", "profile", "method")]
+    seeds = {str(seed) for seed in range(1001, 1006)}
+    assert len(by_cell) == 84 and len(rows) == 420
+    assert all({r["seed"] for r in cell} == seeds for cell in by_cell.values())
+    printed_cells = read("table2_printed_reference.csv")
+    assert len(printed_cells) == len(by_cell)
+    assert {
+        key(r, "dataset", "profile", "method") for r in printed_cells
+    } == by_cell.keys()
+    table2 = []
+    for published in printed_cells:
+        dataset, profile, method = key(published, "dataset", "profile", "method")
+        cell = by_cell[dataset, profile, method]
         vals = [number(r, "seen_score_original") for r in cell]
-        rounded(mean(vals), number(published, "mean"))
-        rounded(stdev(vals), number(published, "sd"))
+        avg, sd = mean(vals), stdev(vals)
+        rounded(avg, number(published, "mean"))
+        rounded(sd, number(published, "sd"))
+        table2.append(
+            dict(dataset=dataset, profile=profile, method=method, mean=avg, sd=sd)
+        )
 
     summaries = {}
     published = {
@@ -173,21 +186,168 @@ def r1000():
     mapping = read("r1000_label_attribution.csv")
     labels = {"Fixed-collab": "Fixed collab.", "Local-NAS-HPO": "Local NAS/HPO"}
     indexed = {key(r, "dataset", "profile", "seed", "method"): r for r in rows}
+    assert len({r["run_id"] for r in rows}) == len(rows)
+    assert len(mapping) == 60
+    displayed_ids = set()
+    source_ids = set()
+    attribution_counts = Counter()
+    has_run_ids = "displayed_run_id" in mapping[0]
+    assert has_run_ids == ("score_source_run_id" in mapping[0])
     for r in mapping:
+        assert r["coordinate"] == "1000"
         assert r["displayed_method"] == r["ledger_method"]
         assert r["displayed_method"] != r["score_label"]
+        setting = key(r, "dataset", "profile", "seed")
         label = labels.get(r["displayed_method"], r["displayed_method"])
-        published_row = indexed[(*key(r, "dataset", "profile", "seed"), label)]
+        source_label = labels.get(r["score_label"], r["score_label"])
+        published_row = indexed[(*setting, label)]
+        source_row = indexed[(*setting, source_label)]
+        if has_run_ids:
+            assert published_row["run_id"] == r["displayed_run_id"], r
+            assert source_row["run_id"] == r["score_source_run_id"], r
+        displayed_ids.add(published_row["run_id"])
+        source_ids.add(source_row["run_id"])
+        attribution_counts[(*setting[:2], label, source_label)] += 1
         assert isclose(
             number(published_row, "seen_score_original"),
             number(r, "seen_score_original"),
             abs_tol=1e-8,
         )
+    assert displayed_ids == source_ids and len(displayed_ids) == len(mapping)
+    assert all(count == len(seeds) for count in attribution_counts.values())
     return {
         "verified_table2_cells": len(by_cell),
+        "table2": table2,
         "table_s11": summaries,
         "table4_selected_resources": resources,
         "verified_label_attribution_rows": len(mapping),
+        "explicit_attribution_run_ids_checked": has_run_ids,
+        "score_attribution": [
+            dict(
+                dataset=ds,
+                profile=profile,
+                displayed_method=label,
+                score_source_method=source_label,
+                seeds=count,
+            )
+            for (ds, profile, label, source_label), count in sorted(
+                attribution_counts.items()
+            )
+        ],
+    }
+
+
+def response_score(q):
+    detection = 1 / (1 + exp(-6.4 * (q - 0.30)))
+    location = 0.70 + 0.36 * q
+    return (
+        10
+        * detection
+        * sum(1 / (1 + exp((0.50 + 0.05 * j - location) / 0.047)) for j in range(10))
+    )
+
+
+def acdc_scores(scores):
+    shifted = [0.42 * score + 1 for score in scores]
+    weighted = [x * w for x, w in zip(shifted, (1.25, 0.70, 0.90, 1.15), strict=True)]
+    factor = sum(shifted) / sum(weighted)
+    return factor, [factor * x for x in weighted]
+
+
+def s4_example(endpoints, domains):
+    (example_run,) = (
+        run
+        for run, r in endpoints.items()
+        if key(r, "dataset", "profile", "method", "seed")
+        == ("ACDC", "YOLOv8n", "CIRA", "1001")
+    )
+    (example,) = domains[example_run, "1", "1"]
+    rain = response_score(0.6771626492)
+    factor, scores = acdc_scores([22.594847, 20.415068, rain, 20.988266])
+    assert example["test_domain"] == "2"
+    rounded(rain, number(example, "score_original"), 6)
+    rounded(factor, 1.03710349, 8)
+    rounded(scores[2], number(example, "score_rescaled"), 6)
+    rounded(scores[2], 33.301623, 6)
+    pflop = 8_089_190_400 * (3 * 64 * 8_000 + 5_376) / 1e15
+    rounded(pflop, 12.4685, 4)
+    return {"rain_score": scores[2], "estimated_pflop": pflop}
+
+
+def stage_scores():
+    endpoints = {r["run_id"]: r for r in read("r1000_endpoints.csv")}
+    fields = ("run_id", "stage", "client")
+    domains = group(read("r1000_domain_scores.csv"), *fields)
+    stages = read("r1000_client_stage_scores.csv")
+    expected = {
+        (run, str(stage), str(client))
+        for run in endpoints
+        for stage in range(1, 5)
+        for client in range(1, 5)
+    }
+    assert domains.keys() == {key(r, *fields) for r in stages} == expected
+    assert len(stages) == len(expected)
+
+    four_domain_file = "r1000_acdc_four_domain_inputs.csv"
+    acdc = {}
+    if (DATA / four_domain_file).is_file():
+        inputs = read(four_domain_file)
+        acdc = {key(r, *fields): r for r in inputs}
+        assert acdc.keys() == {
+            k for k in expected if endpoints[k[0]]["dataset"] == "ACDC"
+        }
+        assert len(acdc) == len(inputs)
+
+    final = defaultdict(list)
+    acdc_checked = 0
+    for r in stages:
+        k = key(r, *fields)
+        entries = domains[k]
+        by_domain = {entry["test_domain"]: entry for entry in entries}
+        assert len(by_domain) == len(entries) == int(r["stage"])
+        current = by_domain[r["current_domain"]]
+        for scale in ("original", "rescaled"):
+            score = "score_" + scale
+            seen = mean(number(e, score) for e in entries)
+            assert abs(seen - number(r, "seen_" + score)) < 1e-8, k
+            assert abs(number(current, score) - number(r, "current_" + score)) < 1e-8, k
+        if endpoints[k[0]]["dataset"] == "ControlledFog":
+            for e in entries:
+                rescaled = 0.42 * number(e, "score_original") + 2.5
+                assert abs(rescaled - number(e, "score_rescaled")) < 1e-8, k
+        elif k in acdc:
+            inputs_row = acdc[k]
+            raw = [
+                number(inputs_row, name + "_score")
+                for name in ("fog", "night", "rain", "snow")
+            ]
+            _, rescaled = acdc_scores(raw)
+            assert (
+                set(inputs_row["acquired_domain_indices"].split(","))
+                == by_domain.keys()
+            ), k
+            for domain, entry in by_domain.items():
+                index = int(domain)
+                assert 0 <= index < len(raw), k
+                assert abs(raw[index] - number(entry, "score_original")) < 1e-8, k
+                assert abs(rescaled[index] - number(entry, "score_rescaled")) < 1e-8, k
+            acdc_checked += len(entries)
+        if r["stage"] == "4":
+            final[k[0]].append(r)
+    for run, clients in final.items():
+        for field in (
+            "seen_score_original",
+            "seen_score_rescaled",
+            "current_score_original",
+            "current_score_rescaled",
+        ):
+            average = mean(number(c, field) for c in clients)
+            assert abs(average - number(endpoints[run], field)) < 1e-8, (run, field)
+    return {
+        "client_stages": len(stages),
+        "endpoints": len(final),
+        "acdc_scores_from_four_domains": acdc_checked,
+        "example": s4_example(endpoints, domains),
     }
 
 
@@ -243,6 +403,12 @@ def continuation():
             "transfer_difference_mib": mean(transfer),
         }
     events = read("continuation_events.csv")
+    # The archived CSV keeps its original checkpoint namespace.
+    original_events = sha256(
+        (DATA / "continuation_events.csv").read_bytes()
+    ).hexdigest() == (
+        "8e7c68b83b68976e8997aab11162d104febd25de6e979777a47d2297182b14ac"
+    )
     counts = read("continuation_event_counts.csv")
     flags = ("retained", "on_deployment_lineage")
     assert len(
@@ -251,8 +417,15 @@ def continuation():
     assert len({r["candidate_id"] for r in events}) == len(events)
     for row in events:
         assert row["policy"] == "Full" and row["parent_origin"] == "stage_revision"
-        assert row["candidate_id"].startswith("SIM-") and row["parent_id"].startswith(
-            "SIM-"
+        origin, _, child = row["candidate_id"].partition("-")
+        assert origin and (origin == "MODEL" or original_events)
+        prefix = f"{row['dataset']}-{row['seed']}-softcas-none-C{row['client']}-S{row['stage']}-A"
+        assert child == prefix + row["attempt"]
+        parent_origin, _, parent = row["parent_id"].partition("-")
+        assert parent_origin == origin and parent.startswith(prefix)
+        parent_attempt = parent.removeprefix(prefix)
+        assert parent_attempt.isdecimal() and 0 < int(parent_attempt) < int(
+            row["attempt"]
         )
         assert all(row[k] in ("0", "1") for k in flags)
     assert (
@@ -476,6 +649,46 @@ def bdd():
     return out
 
 
+def feature_inheritance():
+    rows = read("feature_model_inheritance.csv")
+    pairs = defaultdict(lambda: defaultdict(list))
+    variants = ("WeightsOnly", "ColdLocal")
+    for setting, branches in group(
+        rows, "dataset", "profile", "seed", "client"
+    ).items():
+        by_variant = {r["variant"]: r for r in branches}
+        assert len(branches) == 3 and by_variant.keys() == {"Inherited", *variants}
+        assert len({key(r, "run_id", "z", "h", "dense_fit_ops") for r in branches}) == 1
+        assert all(
+            key(r, "target_stage", "phi_epochs", "beta_epochs") == ("2", "32", "0")
+            for r in branches
+        )
+        for variant in variants:
+            gap = number(by_variant["Inherited"], "T_current_AP") - number(
+                by_variant[variant], "T_current_AP"
+            )
+            pairs[variant][setting[:3]].append(gap)
+    summaries = {}
+    for variant, bounds in zip(variants, ((-0.27, 0.02), (-1.29, 0.09)), strict=True):
+        conditions = defaultdict(list)
+        assert len(pairs[variant]) == 30
+        for (dataset, profile, _), clients in pairs[variant].items():
+            assert len(clients) == 4
+            conditions[dataset, profile].append(mean(clients))
+        assert len(conditions) == 6 and all(
+            len(seeds) == 5 for seeds in conditions.values()
+        )
+        contrasts = {
+            "/".join(k): paired_interval(seeds)
+            for k, seeds in sorted(conditions.items())
+        }
+        means = [v[0] for v in contrasts.values()]
+        rounded(min(means), bounds[0])
+        rounded(max(means), bounds[1])
+        summaries[variant] = contrasts
+    return {"branches": len(rows), "inherited_minus": summaries}
+
+
 def reduced_features():
     masks = read("feature_model_configurations.csv")
     contexts = ("empty", "fixed_peer")
@@ -540,6 +753,7 @@ def reduced_features():
     return {
         "strict_reversals": dict(flips),
         "test_ap_unchanged_pairs": len(mixing),
+        "state_inheritance": feature_inheritance(),
         "table_s14": summaries,
     }
 
@@ -618,11 +832,14 @@ def main():
     )
     parser.add_argument("--data-root", type=Path, required=True)
     args = parser.parse_args()
+    if not __debug__:
+        parser.error("Run recomputation with Python assertions enabled")
     set_data_root(args.data_root)
     check_manifest()
     report = {
         "detector_protocol_allocations": allocations(),
         "r1000": r1000(),
+        "stage_scores": stage_scores(),
         "continuation": continuation(),
         "replay": replay(),
         "time_budget": timing(),

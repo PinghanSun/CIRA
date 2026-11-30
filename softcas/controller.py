@@ -63,7 +63,7 @@ class Archive:
         self.items = {k: v for k, v in self.items.items() if k in retain}
         try:
             self._pin()
-        except (RuntimeError, OSError):
+        except (RuntimeError, ValueError, KeyError, OSError):
             self.items = previous
             self._pin()
             raise

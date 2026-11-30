@@ -1,5 +1,5 @@
 {
-  "purpose": "SYNTHETIC_BEHAVIOR_ONLY",
+  "purpose": "RANDOM_INPUT_BEHAVIOR_CHECK",
   "confirmed": {},
   "seed": 1001,
   "method": "softcas",

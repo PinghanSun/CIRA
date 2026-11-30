@@ -1,10 +1,14 @@
 # Detector workflow
 
-The detector workflow uses local image and annotation files, detector checkpoints, resource calibration and node settings.
-
 ## Prepare the data and initialization
 
-Export the templates with `python -m softcas.paper_cli export --output runs/configs`. Copy the applicable templates to local `*.private.json` files and fill the paths and output fields. Use the same class order as [the detector protocol](../configs/paper/protocol.json).
+```bash
+python -m pip install -e ".[yolo]"
+python -m softcas.paper_cli export --output runs/configs
+python -m softcas.paper_cli matrix --blocks primary BDD --output runs/matrix.json
+```
+
+Fill the paths in local `*.private.json` copies. Use the [protocol class order](../configs/paper/protocol.json).
 
 | Task | Template | Command |
 | --- | --- | --- |
@@ -14,20 +18,18 @@ Export the templates with `python -m softcas.paper_cli export --output runs/conf
 | Build the single-exposure allocation | [Exposure](../configs/paper/single_exposure.example.json) | `python -m softcas.paper_cli single-exposure --spec runs/exposure.private.json` |
 | Prepare a base detector | [C0](../configs/paper/C0_initialization.example.json), [C1](../configs/paper/C1_initialization.example.json), [C2](../configs/paper/C2_initialization.example.json) | `python -m softcas.paper_cli initialize --spec runs/initialization.private.json` |
 
-The [experiment guide](experiments.md) lists matrix commands for the paired receiver study.
-
-The data roles are D for fitting, V for candidate selection, A for release audit and T for reporting. Peer exchange uses versioned adapter packages.
+D is for fitting, V for selection, A for release audit and T for reporting.
 
 ## Select and bind a configuration
 
-Generate the development matrix and bind its applicable cells using the [bindings template](../configs/paper/bindings.example.json). Bind each checkpoint, registry, detector configuration and contact trace by path and SHA-256. Provide the resource profile and limits in the cell overrides. For a physical run, provide four node endpoints and a common start time.
+In the [bindings template](../configs/paper/bindings.example.json), supply paths and SHA-256 hashes for checkpoints, registries, detector configurations and contact traces. Set the resource profile and limits per cell. Physical runs require four node endpoints and a shared start time.
 
 ```bash
 python -m softcas.paper_cli matrix --blocks dev BDD_dev --output runs/dev.json
 python -m softcas.paper_cli compile --matrix runs/dev.json --bindings runs/bindings.private.json --output runs/dev-plan
 ```
 
-Use the development results to populate the [development lock](../configs/paper/dev_lock.example.json). Apply the lock to the experiment matrix, then bind the locked cells to create the execution plan.
+Fill the [development lock](../configs/paper/dev_lock.example.json) with the selected settings before compiling the jobs.
 
 ```bash
 python -m softcas.paper_cli dev-lock --spec runs/dev-lock.private.json --output runs/dev-lock.json
@@ -38,10 +40,10 @@ python -m softcas.paper_cli compile --matrix runs/locked.json --bindings runs/bi
 
 ## Run a bound job
 
-Choose the job ID and node ID from the `jobs` list in `runs/compiled/compiled.json`. Run each node's entry on its assigned device.
+Use the assigned device's `paper_job_id` and `node_id` from `runs/compiled/compiled.json`.
 
 ```bash
 python -m softcas.paper_cli run-job --plan runs/compiled/compiled.json --id JOB_ID --node-id NODE_ID
 ```
 
-Use `python -m softcas.production --help` for runtime, device and reporting commands. The [result renderer](../analysis/render_results.py) reads bound trajectory files. The [reduced feature model](../studies/run.py) has a separate entry point.
+The [result renderer](../analysis/render_results.py) reads completed trajectories.

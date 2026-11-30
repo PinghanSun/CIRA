@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from test_invariants import Fixture
-from softcas.data import synthetic_split
+from softcas.data import random_tensor_split
 from softcas.mechanism import (
     fixed_receiving_mass,
     receiving_comparison,
@@ -30,7 +30,7 @@ class FixedMassDiagnostics(Fixture):
             C=tuple(sorted(keys)),
             beta=tuple((k, 0.3) for k in sorted(keys)),
         )
-        self.T = synthetic_split(
+        self.T = random_tensor_split(
             "T", self.data.D.client, self.data.D.stage, self.data.D.domain, 73
         )
         self.spec = {

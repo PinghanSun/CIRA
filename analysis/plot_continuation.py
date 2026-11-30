@@ -106,7 +106,7 @@ def plot_s3(output, counts):
     ax.set_ylim(-0.38, 4.00)
     ax.set_xlim(0, 190)
     ax.set_xticks([0, 50, 100, 150])
-    ax.set_xlabel("Number of simulated cross-family events", labelpad=2.6)
+    ax.set_xlabel("Cross-family events in the policy model", labelpad=2.6)
     ax.tick_params(axis="both", width=0.65)
     ax.tick_params(axis="x", length=2.4, pad=2)
     for side in ("top", "right", "left"):
@@ -208,8 +208,8 @@ def plot_s3(output, counts):
     fig.savefig(
         output / "Figure_S3.pdf",
         metadata={
-            "Title": "Simulated cross-family events for the Full policy",
-            "Subject": "Descriptive counts in 16 simulated Full trajectories, eight per dataset",
+            "Title": "Cross-family events in the Full policy model",
+            "Subject": "Counts from 16 policy-model trajectories for Full, eight per dataset",
         },
     )
     fig.savefig(output / "Figure_S3.svg")

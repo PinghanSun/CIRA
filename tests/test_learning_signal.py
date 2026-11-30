@@ -1,4 +1,4 @@
-"""Learning checks on real CPU tensor execution, not synthetic gain labels."""
+"""Check learning signals from parameter updates on CPU tensors."""
 
 import unittest
 import torch

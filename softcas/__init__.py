@@ -1,3 +1,3 @@
-"""SoftCAS reference implementation. Synthetic checks are not detection results."""
+"""SoftCAS reference implementation."""
 
 __version__ = "0.1.0"

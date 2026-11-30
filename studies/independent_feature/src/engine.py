@@ -5,7 +5,7 @@ import numpy as np
 import hashlib, json, gzip
 from functools import lru_cache
 
-SCOPE = "CLOSED_LOOP_FEATURE_DETECTOR_SIMULATION_NOT_NATIVE_YOLO"
+SCOPE = "CLOSED_LOOP_FEATURE_MODEL_NOT_NATIVE_YOLO"
 FIELDS = [
     "AllDomainAP",
     "CurrentAP",

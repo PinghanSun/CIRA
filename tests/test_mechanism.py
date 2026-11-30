@@ -11,7 +11,7 @@ import torch
 from softcas.backend import Backend
 from softcas.cache import PackageCache
 from softcas.config import load_config
-from softcas.data import synthetic_split
+from softcas.data import random_tensor_split
 from softcas.engine import initial_state
 from softcas.mechanism import (
     continuation_states,
@@ -102,7 +102,7 @@ class MechanismTests(unittest.TestCase):
             self.backend.specs[2],
             1 / 8,
             freeze_tensors(adapter.state_dict()),
-            "independently generated test branch",
+            "independent test branch",
         )
         self.cache.put(self.package.hash, self.package.wire)
         self.parent = replace(
@@ -112,7 +112,7 @@ class MechanismTests(unittest.TestCase):
         model.ports["0"].local.up.weight.data.fill_(0.7)
         self.parent = model.snapshot(self.parent)
         self.D, self.V, self.T = [
-            synthetic_split(role, "0", 2, "a", 100 + i)
+            random_tensor_split(role, "0", 2, "a", 100 + i)
             for i, role in enumerate(("D", "V", "T"))
         ]
         self.spec = {

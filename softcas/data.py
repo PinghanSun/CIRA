@@ -137,7 +137,7 @@ def validate_registry(
     }
 
 
-def synthetic_split(role, client, stage, domain, seed, batches=1):
+def random_tensor_split(role, client, stage, domain, seed, batches=1):
     g = torch.Generator().manual_seed(seed)
     values = tuple(
         {
@@ -153,7 +153,7 @@ def synthetic_split(role, client, stage, domain, seed, batches=1):
         domain,
         values,
         canonical(
-            {"kind": "SYNTHETIC_BEHAVIOR_ONLY", "seed": seed, "role": role}
+            {"kind": "RANDOM_INPUT_BEHAVIOR_CHECK", "seed": seed, "role": role}
         ).decode(),
     )
 

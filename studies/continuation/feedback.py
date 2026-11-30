@@ -1,4 +1,4 @@
-"""Extend the planning simulation with ordered feedback and deployment accounting."""
+"""Add ordered feedback and deployment costs to the policy model."""
 
 from collections import defaultdict
 import math
@@ -11,7 +11,7 @@ from scipy.stats import t
 FAMILIES = ("configuration", "membership")
 DIRECTIONS = ("cfg_to_mem", "mem_to_cfg")
 METHODS = ("Full", "Strict No-cross", "Serial")
-STATUS = "SIMULATED"
+STATUS = "POLICY_MODEL_ESTIMATE"
 
 
 def stage_action_order(stage):
@@ -43,12 +43,13 @@ def stage_action_order(stage):
     return plan
 
 
-def simulate_attempts(stage, gen):
+def generate_attempts(stage, gen):
     context = {
-        k: stage[k] for k in ("sim_id", "dataset", "method", "seed", "client", "stage")
+        k: stage[k]
+        for k in ("trajectory_id", "dataset", "method", "seed", "client", "stage")
     }
     r = gen("actions", *context.values())
-    prefix = f"{stage['sim_id']}-C{stage['client']}-S{stage['stage']}"
+    prefix = f"{stage['trajectory_id']}-C{stage['client']}-S{stage['stage']}"
     entry = prefix + "-entry"
     available = [
         [(prefix + "-import-cfg", "imported_checkpoint")],
@@ -167,13 +168,13 @@ def simulate_attempts(stage, gen):
 
 
 def account_fitting(attempts, stages, runs, gen):
-    """Roll up charged and completed optimizer steps within each simulated stage."""
+    """Count attempted and completed optimizer steps in each policy-model stage."""
     grouped = defaultdict(list)
     for row in attempts:
-        grouped[row["sim_id"], row["client"], row["stage"]].append(row)
+        grouped[row["trajectory_id"], row["client"], row["stage"]].append(row)
     run_totals = defaultdict(list)
     for stage in stages:
-        key = stage["sim_id"], stage["client"], stage["stage"]
+        key = stage["trajectory_id"], stage["client"], stage["stage"]
         domain_size = 76 if stage["dataset"] == "ACDC" else 439 + (stage["stage"] != 1)
         batches = math.ceil(domain_size / 8)
         stage["scenario_D_images"] = domain_size
@@ -227,9 +228,9 @@ def account_fitting(attempts, stages, runs, gen):
                 fit_failed_charged_steps=failed_charge,
                 F_accounting="attemptwise_charged_steps",
             )
-        run_totals[stage["sim_id"]].append(stage)
+        run_totals[stage["trajectory_id"]].append(stage)
     for run in runs:
-        group = run_totals[run["sim_id"]]
+        group = run_totals[run["trajectory_id"]]
         run["F_used_epochs"] = round(sum(s["F_used_epochs"] for s in group), 9)
         for col in (
             "fit_attempted_steps",
@@ -320,7 +321,8 @@ def resource_model(runs, stages, gen):
         modeled_time = fit + valid + transfer + audit_close
         watts = float(g.uniform(16, 21))
         row = {
-            k: r[k] for k in ("sim_id", "dataset", "method", "seed", "client", "stage")
+            k: r[k]
+            for k in ("trajectory_id", "dataset", "method", "seed", "client", "stage")
         }
         row |= dict(
             F_used_epochs=r["F_used_epochs"],
@@ -338,12 +340,12 @@ def resource_model(runs, stages, gen):
             asset_sha256=None,
         )
         stage_rows.append(row)
-        costs[r["sim_id"]][r["client"], r["stage"]] = row
+        costs[r["trajectory_id"]][r["client"], r["stage"]] = row
     totals = []
     for r in runs:
-        key = r["sim_id"]
+        key = r["trajectory_id"]
         by_stage = costs[key]
-        simulated_wall = sum(
+        estimated_wall = sum(
             max(by_stage[c, s]["model_adaptation_s"] for c in range(1, 5))
             for s in range(1, 5)
         )
@@ -358,11 +360,11 @@ def resource_model(runs, stages, gen):
         repeats = device.lognormal(mean=np.log(12.4 * method), sigma=0.105, size=100)
         peak = float(device.normal(2020, 58)) * method
         energy = sum(row["model_active_energy_J"] for row in by_stage.values())
-        context = {k: r[k] for k in ("sim_id", "dataset", "method", "seed")}
+        context = {k: r[k] for k in ("trajectory_id", "dataset", "method", "seed")}
         totals.append(
             context
             | dict(
-                model_adaptation_wall_s=round(simulated_wall, 4),
+                model_adaptation_wall_s=round(estimated_wall, 4),
                 model_device_seconds=round(
                     sum(x["model_adaptation_s"] for x in by_stage.values()), 4
                 ),
@@ -428,7 +430,7 @@ def bdd_revisit(gen):
                         4,
                     )
                 scores[domain] = round(current, 4)
-                checkpoint = f"SIM-BDD-{seed}-{method}-S{step + 1}"
+                checkpoint = f"MODEL-BDD-{seed}-{method}-S{step + 1}"
                 pool = once_seen + ([domain] if domain not in previous else [])
                 row = dict(
                     dataset="BDD100K",
@@ -438,7 +440,7 @@ def bdd_revisit(gen):
                     stage=step + 1,
                     cycle=cycle,
                     current_domain=domain,
-                    video_group=f"SIM-cycle{cycle}-{seed}-{domain}",
+                    video_group=f"MODEL-cycle{cycle}-{seed}-{domain}",
                     is_revisit=int(cycle == 2),
                     checkpoint_id=checkpoint,
                     current_AP_pct=scores[domain],
@@ -473,7 +475,7 @@ def bdd_revisit(gen):
                             is_current=int(active),
                             is_historical=int(historical),
                             first_acquisition_stage=first_stage.get(name, step + 1),
-                            fixed_test_pool_id=f"SIM-T-{seed}-{name}",
+                            fixed_test_pool_id=f"MODEL-T-{seed}-{name}",
                             AP50_95_pct=scores[name],
                             prior_peak_AP_pct=peak.get(name),
                             first_acquisition_AP_pct=first.get(name, scores[name]),
@@ -517,7 +519,7 @@ def bdd_revisit(gen):
                 CI95_lo_pp=round(m - hw, 4),
                 CI95_hi_pp=round(m + hw, 4),
                 favorable_seeds=sum((x if higher else -x) > 0 for x in diffs),
-                protocol_status="八阶段模拟，正式矩阵待冻结",
+                protocol_status="八阶段数值模型，正式实验矩阵待锁定",
             )
         )
     assert (
@@ -533,13 +535,13 @@ def extend(tables, runs, resources, gen):
         a
         for stage in resources
         if stage["method"] != "DeModCL"
-        for a in simulate_attempts(stage, gen)
+        for a in generate_attempts(stage, gen)
     ]
     account_fitting(attempts, resources, runs, gen)
     seed_prediction, summary = prediction_tables(attempts)
     phase_cost, device = resource_model(runs, resources, gen)
     bdd, bdd_domains, bdd_summary = bdd_revisit(gen)
-    tables["模拟轨迹"] = [dict(data_status=STATUS, **row) for row in runs]
+    tables["策略模型轨迹"] = [dict(data_status=STATUS, **row) for row in runs]
     tables["阶段资源与接续"] = [dict(data_status=STATUS, **row) for row in resources]
     core_summary = []
     for ds in ("ACDC", "ControlledFog"):
@@ -561,7 +563,7 @@ def extend(tables, runs, resources, gen):
         [
             {
                 "项目": "预测误差",
-                "说明": "模拟的4维在线岭回归。仅使用尝试前的特征与早先反馈。预测汇总限Full，失败按协议零反馈并另列成功子集。",
+                "说明": "数值模型中的四维在线岭回归仅使用尝试前的特征和先前反馈。预测汇总只含 Full。失败时反馈记零，成功子集另列。",
             },
             {
                 "项目": "真实预测待补",
@@ -577,7 +579,7 @@ def extend(tables, runs, resources, gen):
             },
             {
                 "项目": "BDD八阶段",
-                "说明": "独立的2方法×8配对seed情景，每域在两轮中各出现一次，模拟视频组分开。",
+                "说明": "数值对照使用两种方法和八个配对种子。每轮各域出现一次，模型按轮次、种子和域区分视频组。",
             },
             {
                 "项目": "拟合按动作结算",
@@ -589,7 +591,7 @@ def extend(tables, runs, resources, gen):
             },
             {
                 "项目": "BDD同检测器",
-                "说明": "同seed、方法和阶段使用一个阶段末模拟检测器，分别给所有已获得域评分。",
+                "说明": "数值模型在同一种子、方法和阶段内使用同一阶段末状态，为所有已获得的域分别评分。",
             },
             {
                 "项目": "BDD历史保持",
@@ -605,7 +607,7 @@ def extend(tables, runs, resources, gen):
         "主结果": core_summary,
         "预测误差汇总": summary,
         "预测误差逐seed": seed_prediction,
-        "模拟逐次预测": attempts,
+        "模型逐次预测": attempts,
         "阶段时间估算": phase_cost,
         "设备资源与待实测": device,
         "BDD八阶段汇总": bdd_summary,

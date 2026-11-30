@@ -169,6 +169,7 @@ def validate_native_metadata(job, config):
     """Check native assets before a compiled job is called ready; no GPU load."""
     from .data import validate_registry, registry_options
     from .metering import CostProfile
+    from .paper_protocol import DETECTORS, LABELS
 
     registry, detector = read(job["registry"]), read(job["detector_config"])
     labels = tuple(registry.get("labels", ()))
@@ -178,6 +179,13 @@ def validate_native_metadata(job, config):
         )
     if len(detector.get("ports", ())) != 6 or detector.get("image_size") != 640:
         raise ValueError("Native paper protocol needs six verified ports and 640 input")
+    profile = DETECTORS.get(job.get("detector"))
+    if profile is not None and (
+        detector["ports"] != profile["modules"] or labels != LABELS
+    ):
+        raise ValueError(
+            "Port indices or class order differ from the registered detector"
+        )
     if not registry.get("records"):
         raise ValueError("Native scene registry is empty")
     validate_registry(registry["records"], formal=True, **registry_options(registry))
