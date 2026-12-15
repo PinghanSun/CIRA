@@ -159,6 +159,23 @@ def _manifest(path, roles, allow_boxes=True):
     return p, d
 
 
+def check_preparation_splits(*pools):
+    """Keep scene, base and exact image identities disjoint between roles."""
+    for field in ("scene_id", "base_id", "allocation_group", "image_sha256"):
+        seen = set()
+        for pool in pools:
+            if pool is None:
+                continue
+            keys = {r.get(field) for r in pool["records"]}
+            if field in ("scene_id", "image_sha256") and (None in keys or "" in keys):
+                raise ValueError("Missing preparation identity " + field)
+            keys.discard(None)
+            keys.discard("")
+            if seen & keys:
+                raise ValueError("Preparation pool identity leakage by " + field)
+            seen.update(keys)
+
+
 def run_yolo_initialization(spec):
     """Explicit native preparation command, with SOURCE validation and U pseudo labels."""
     session_started = time.perf_counter()
@@ -178,9 +195,7 @@ def run_yolo_initialization(spec):
         if spec["condition"] == "C2"
         else (None, None)
     )
-    groups = lambda d: {r["scene_id"] for r in d["records"]}
-    if groups(L) & groups(V) or (U and (groups(U) & (groups(L) | groups(V)))):
-        raise ValueError("Preparation pool identity leakage")
+    check_preparation_splits(L, V, U)
     clear = {r.get("appearance", r.get("domain")) for r in V["records"]}
     if clear != {"clear"}:
         raise ValueError("Checkpoint selection must use clear SOURCE validation")
@@ -215,6 +230,16 @@ def run_yolo_initialization(spec):
         raise FileNotFoundError(checkpoint)
     if kind not in ("eight_class", "coco_compatible"):
         raise ValueError("Explicit checkpoint transfer type required")
+    initial_sha = (
+        hashlib.sha256(Path(checkpoint).read_bytes()).hexdigest()
+        if checkpoint
+        else None
+    )
+    if (
+        spec.get("initial_checkpoint_sha256") is not None
+        and spec["initial_checkpoint_sha256"] != initial_sha
+    ):
+        raise ValueError("Initial checkpoint checksum mismatch")
     model = new_detector(
         spec["detector"],
         device,
@@ -296,9 +321,6 @@ def run_yolo_initialization(spec):
         for b in validation:
             outputs, bb = predict(m, b)
             predictions.extend(outputs)
-            xywh = bb["bboxes"]
-            center = xywh[:, :2] * size
-            half = xywh[:, 2:] * size / 2
             truth.extend(batch_targets(bb))
         report = coco_bbox_report(predictions, truth)
         if report["AP50_95"] is None:
@@ -327,14 +349,19 @@ def run_yolo_initialization(spec):
     }
     output.mkdir(parents=True, exist_ok=True)
 
-    checkpoint = output / "best.pt"
-    torch.save({"model": copy.deepcopy(model).cpu().eval(), "ema": None}, checkpoint)
+    selected_checkpoint = output / "best.pt"
+    # The loss object contains tensors outside state_dict and caches its device.
+    # Recreate it on the next training device, including after CPU serialization.
+    model.criterion = None
+    torch.save(
+        {"model": copy.deepcopy(model).cpu().eval(), "ema": None}, selected_checkpoint
+    )
     teacher = result.pop("teacher_state")
     if teacher is not None:
         torch.save(teacher, output / "teacher.pt")
     result.update(
-        checkpoint=str(checkpoint.resolve()),
-        checkpoint_sha256=hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
+        checkpoint=str(selected_checkpoint.resolve()),
+        checkpoint_sha256=hashlib.sha256(selected_checkpoint.read_bytes()).hexdigest(),
         protocol=spec,
         inputs={
             str(p): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -346,11 +373,7 @@ def run_yolo_initialization(spec):
         unlabeled_originals=0 if U is None else len(U["records"]),
     )
     result["teacher_student_view"] = "shared_identity_view"
-    result["initial_checkpoint_sha256"] = (
-        hashlib.sha256(Path(checkpoint).read_bytes()).hexdigest()
-        if checkpoint
-        else None
-    )
+    result["initial_checkpoint_sha256"] = initial_sha
     result["COCO_transferred_elements"] = transferred
     result["end_to_end_elapsed_seconds"] = time.perf_counter() - session_started
     (output / "preparation.json").write_text(

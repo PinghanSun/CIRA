@@ -72,6 +72,7 @@ def new_detector(architecture, device, *, checkpoint=None, seed=0):
                 )
             del expected
     model.names = dict(enumerate(LABELS))
+    model.criterion = None
     model.args = get_cfg()
     model = model.float().to(device)
     model.requires_grad_(True)

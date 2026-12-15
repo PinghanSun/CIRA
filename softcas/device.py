@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from .resources import Cost, Ledger, ExecutionStopped
+from .detection_evidence import FILENAME, write_detections
 from .state import State, Package, canonical, digest
 from .storage import atomic_write, bundle_bytes, unpack_bundle
 from .runtime import RuntimeSpec, MemoryGuard, process_memory
@@ -39,6 +40,8 @@ def target_code_identity():
                 "model.py",
                 "backend.py",
                 "evaluation.py",
+                "coco_evaluation.py",
+                "detection_evidence.py",
                 "postprocess.py",
                 "tensorrt_backend.py",
                 "device.py",
@@ -152,6 +155,7 @@ def worker_job(job_file):
             manifest["preprocessing"],
             manifest["image_size"],
             runtime,
+            formal=manifest["context"].get("formal", False),
         )
     cache = PackageCache(cfg["cache_bytes"], backend.specs)
     for file in (bundle_root / "packages").glob("*.json"):
@@ -208,7 +212,23 @@ def worker_job(job_file):
             raise ValueError("Unknown target executor")
         if job["kind"] not in ("qualify", "measure"):
             with work(ledger, "target_" + role, "release"):
-                scores[state.hash] = backend.score(model, split)
+                if job["kind"] == "test":
+                    scores_report, predictions, targets = backend.detection_report(
+                        model, split
+                    )
+                    scores[state.hash] = scores_report["AP50_95"]
+                    evidence = write_detections(
+                        job_file.parent / FILENAME,
+                        state.hash,
+                        split,
+                        manifest["labels"],
+                        predictions,
+                        targets,
+                        scores_report,
+                    )
+                    del predictions, targets
+                else:
+                    scores[state.hash] = backend.score(model, split)
         models[state.hash] = model
     report = {
         "candidate": candidate.hash,
@@ -222,6 +242,8 @@ def worker_job(job_file):
             e.get("coverage_complete", True) for e in ledger.events
         ),
     }
+    if job["kind"] == "test":
+        report["detections"] = evidence
     if job["kind"] == "audit":
         report["incumbent_score"] = scores[incumbent.hash]
     if job["kind"] in ("qualify", "measure"):
@@ -445,6 +467,14 @@ class AgentJobs:
             ):
                 raise RuntimeError(
                     "Saved locked result belongs to a different target executor; it is not silently re-audited"
+                )
+            if (
+                kind == "test"
+                and hashlib.sha256((root / FILENAME).read_bytes()).hexdigest()
+                != report["detections"]["sha256"]
+            ):
+                raise ValueError(
+                    "Saved independent detections failed checksum verification"
                 )
             report["job_id"] = job_id
             if kind == "audit":

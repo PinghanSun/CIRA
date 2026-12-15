@@ -19,6 +19,7 @@ checkpoints/
 *.engine
 *.log
 *.private.json
+test_detections.json
 .env
 .env.*
 *.pem

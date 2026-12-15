@@ -4,7 +4,9 @@ import json
 import unittest
 from pathlib import Path
 
+import tempfile
 from softcas.config import load_config
+from softcas.paper_protocol import export
 from softcas.paper_protocol import build_matrix, native_config, settings
 
 
@@ -27,6 +29,24 @@ class DetectorTemplateTests(unittest.TestCase):
                 self.assertEqual(archived["fitting"]["local_epochs"], 32)
                 self.assertEqual(archived["fitting"]["receiving_epochs"], 16)
 
+    def test_published_detector_and_intervention_names(self):
+        self.assertEqual(
+            load_config(CONFIGS / "detector_development.json"),
+            load_config(CONFIGS / "native_epochs.json"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            export(tmp, CONFIGS)
+            for path in (CONFIGS / "paper").glob("E[345]_*.example.json"):
+                self.assertEqual(
+                    json.loads(path.read_bytes()),
+                    json.loads((Path(tmp) / path.name).read_bytes()),
+                )
+            e3 = json.loads(
+                (Path(tmp) / "E3_configuration_composition.example.json").read_bytes()
+            )["diagnostic"]
+            self.assertEqual(len(e3["configurations"]), 2)
+            self.assertTrue(0 < e3["total_peer_mass"] < 1)
+
     def test_checked_in_templates_match_the_generator(self):
         paper = CONFIGS / "paper"
         self.assertEqual(json.loads((paper / "protocol.json").read_bytes()), settings())
@@ -36,7 +56,7 @@ class DetectorTemplateTests(unittest.TestCase):
         for epochs in (50, 100, 200):
             for attempts in (8, 16, 32):
                 with self.subTest(epochs=epochs, attempts=attempts):
-                    path = paper / f"native_E{epochs}_M{attempts}.json"
+                    path = paper / f"detector_{epochs}epochs_{attempts}attempts.json"
                     self.assertEqual(
                         json.loads(path.read_bytes()),
                         native_config(CONFIGS, epochs, attempts),

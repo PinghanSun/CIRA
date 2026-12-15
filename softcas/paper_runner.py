@@ -119,7 +119,7 @@ def compile_matrix(matrix, bindings, config_root, output):
             template = (
                 "native_rounds_1000.json"
                 if r["phase"] == "archived_round_protocol"
-                else "native_epochs.json"
+                else "detector_development.json"
             )
             cfg = _read_config(Path(config_root) / template)
             cfg = merge_dict(cfg, cell.get("overrides", {}))

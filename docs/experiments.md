@@ -30,17 +30,19 @@ Formal detector runs check the active classification projections at every detect
 Supply a JSON file with an `action_files` array of distinct paths to stage `actions.jsonl` files from one arm. Run the command once per arm.
 
 ```bash
-python -m softcas.production decision-audit --spec runs/actions.private.json --output runs/replay.json
+cira-runtime decision-audit --spec runs/actions.private.json --output runs/replay.json
 ```
 
 Each executed priority choice is replayed twice over its recorded candidate pool with the original tie order. The second replay sets the predicted mean to zero while retaining the coverage term. The pooled fraction divides changed choices by eligible priority choices. It excludes cold starts and terminal stops. A missing pool, mismatched replay or empty denominator leaves the pooled fraction undefined. This diagnostic measures selection sensitivity. Independent trajectories measure the effect on deployed AP.
 
 ## Fixed-parent interventions
 
-Bind the [E5 template](../configs/paper/E5_native_snapshot.example.json) to a parent selected before reading T. Supply its exact hash, package versions, snapshot time and the locked settings for the run.
+The [E3 composition comparison](../configs/paper/E3_configuration_composition.example.json) provides two example port masks and equal peer mass in the occupied ports. Bind the intended configurations and peer mass before evaluation. The [E4 receiving comparison](../configs/paper/E4_receiving_weights.example.json) compares receiving rules with the same donor versions.
+
+Bind the [E5 template](../configs/paper/E5_parameter_inheritance.example.json) to a parent selected before reading T. Supply its exact hash, package versions, snapshot time and the locked settings for the run.
 
 ```bash
-python -m softcas.production mechanism --spec runs/E5.private.json
+cira-runtime mechanism --spec runs/inheritance.private.json
 ```
 
 All four branches retain structure, fitting settings and peer membership. They use the same batch schedule and a new optimizer per branch.

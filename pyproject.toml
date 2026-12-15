@@ -25,6 +25,7 @@ dev = ["ruff==0.12.12"]
 [project.scripts]
 cira = "softcas.paper_cli:main"
 cira-runtime = "softcas.production:main"
+cira-check = "softcas.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["softcas*"]

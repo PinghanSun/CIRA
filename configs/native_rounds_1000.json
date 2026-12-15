@@ -1,5 +1,5 @@
 {
-  "extends": "native_epochs.json",
+  "extends": "detector_development.json",
   "fitting": {
     "unit": "epochs",
     "stage_epochs": 500,

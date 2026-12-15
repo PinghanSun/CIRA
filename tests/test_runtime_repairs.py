@@ -215,6 +215,28 @@ class NodeJoinRepairTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "declared seed"):
                 join_physical_nodes(nodes, root / "joined")
 
+    def test_short_paper_run_cannot_be_reported_as_four_stages(self):
+        from softcas.experiment import observed_stage_count
+
+        clients = ["0", "1"]
+        rows = [dict(client=i, stage=1) for i in clients]
+        self.assertEqual(observed_stage_count(rows, clients), 1)
+        with self.assertRaises(ValueError):
+            observed_stage_count(rows + [dict(client="1", stage=2)], clients)
+        with self.assertRaises(ValueError):
+            observed_stage_count([dict(client=i, stage=2) for i in clients], clients)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            nodes = [self.node(root / "left", "0"), self.node(root / "right", "1")]
+            for path in nodes:
+                info = json.loads(path.read_bytes())
+                info.update(
+                    paper_job_id="job", paper_recipe={"phase": "development"}, stages=4
+                )
+                path.write_text(json.dumps(info), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Declared stage count"):
+                join_physical_nodes(nodes, root / "joined")
+
     def test_valid_nodes_form_one_equal_client_seed(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

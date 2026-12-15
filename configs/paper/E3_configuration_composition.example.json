@@ -1,6 +1,6 @@
 {
-  "kind": "continuation",
-  "config": "configs/native_epochs.json",
+  "kind": "configuration_composition",
+  "config": "configs/detector_development.json",
   "formal": false,
   "detector_config": "configs/detector_YOLOv8n.example.json",
   "checkpoint": "BIND/eight_class_frozen_base.pt",
@@ -12,16 +12,44 @@
   "client": "0",
   "stage": 4,
   "domain": "Fog",
-  "output": "BIND/new_continuation_output",
+  "output": "BIND/new_composition_output",
   "diagnostic": {
     "snapshot_time": null,
     "parent_sha256": "BIND/exact_parent_hash",
-    "fit_epochs": 8,
+    "fit_epochs": 16,
     "initialization_seed": 1001,
     "max_external_paths": 12,
     "max_onehot_candidates": 729,
-    "fit_fields": "phi_beta",
-    "include_reset_local_only": true
+    "fit_fields": "phi",
+    "total_peer_mass": 0.5,
+    "configurations": [
+      {
+        "mask": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "ratio": 0.125,
+        "lr": 0.001,
+        "residual": 0.001
+      },
+      {
+        "mask": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "ratio": 0.125,
+        "lr": 0.001,
+        "residual": 0.001
+      }
+    ]
   },
   "_continuation": "For the four-way comparison use kind continuation with include_reset_local_only enabled. Keep z, h and C fixed. Reset only local weights, only receiving logits, both or neither. Use a new optimizer in each branch and match the minibatch order.",
   "_matched_work": "For kind=matched_work supply records, policies, pair_fields, tolerance and a new output. Optional expected_pairs locks planned pair identities and retains even completely missing pairs. Flat records require each pair identity, policy, status=completed, work_unit, target_work, actual_work, value. Missing/failed/under-target/over-ceiling rows remain rejected and are never zero-filled."

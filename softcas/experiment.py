@@ -96,6 +96,23 @@ def trajectory_config(job):
     return config, effective_formal(config, job.get("formal", False))
 
 
+def observed_stage_count(rows, clients):
+    """Count complete contiguous stages from per-client evaluation records."""
+    observed = {str(client): set() for client in clients}
+    for row in rows:
+        client = str(row["client"])
+        stage = row["stage"]
+        if client not in observed or type(stage) is not int or stage < 1:
+            raise ValueError("Unexpected evaluation client or stage")
+        observed[client].add(stage)
+    count = max((len(stages) for stages in observed.values()), default=0)
+    if count == 0 or any(
+        stages != set(range(1, count + 1)) for stages in observed.values()
+    ):
+        raise ValueError("Incomplete client stage coverage")
+    return count
+
+
 def execute_trajectory(job, resume=False):
     job = copy.deepcopy(job)
     from .interventions import validate_interventions
@@ -456,6 +473,8 @@ def execute_trajectory(job, resume=False):
                     "test_manifest": split.identity,
                     "metric": "AP50:95",
                     "purpose": config["purpose"],
+                    "target_job_id": report["job_id"],
+                    "detections": report["detections"],
                     "target_executor": report["executor"],
                     "target_runtime": report["runtime"],
                     "first_stage": min(
@@ -630,10 +649,11 @@ def execute_trajectory(job, resume=False):
                 paper_recipe=job["paper_recipe"],
                 role="DEV"
                 if job["paper_recipe"]["phase"] == "development"
-                else "FORMAL",
+                else ("FORMAL" if formal else "DEVELOPMENT"),
                 study_kind="native_detector",
                 selection_metric="final_macro_seen",
-                stages=4,
+                clients=list(clients),
+                stages=observed_stage_count(matrix, clients),
             )
         atomic_write(root / "trajectory.json", canonical(trajectory))
         atomic_write(root / "all_transfers.json", canonical(all_transfers))
@@ -976,6 +996,12 @@ def join_physical_nodes(node_files, output):
         raise FileExistsError(
             "Join output must be new or empty; previous results are preserved"
         )
+    if "paper_job_id" in nodes[0]:
+        count = observed_stage_count(rows, expected)
+        if any(n.get("stages") != count for n in nodes):
+            raise ValueError(
+                "Declared stage count differs from observed evaluation records"
+            )
     endpoints = export_matrix(output, rows, expected)
     final = max(endpoints, key=lambda r: r["stage"])
     complete_F = all(n["computation_accounting_complete"] for n in nodes)

@@ -20,6 +20,6 @@ jobs:
       - run: python -m unittest discover -s tests -q
       - name: Validate detector job plans and release invariants
         run: |
-          python -m softcas.paper_cli matrix --receiver-study core --output runs/receiver/core.json
-          python -m softcas.paper_cli matrix --receiver-study extended --output runs/receiver/extended.json
+          cira matrix --receiver-study core --output runs/receiver/core.json
+          cira matrix --receiver-study extended --output runs/receiver/extended.json
           python -m softcas.verify_releases

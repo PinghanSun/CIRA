@@ -13,7 +13,7 @@ def load(path):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="python -m softcas.production")
+    parser = argparse.ArgumentParser(prog="cira-runtime")
     parser.add_argument(
         "command",
         choices=(
