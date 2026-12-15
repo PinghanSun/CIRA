@@ -10,9 +10,9 @@ A receiver can change its local adapter configuration or the peer adapters it us
 | --- | --- | --- |
 | Check the software on CPU | [Quick check](#quick-check) | Test records from seeded random tensors |
 | Plan and run detectors | [Detector workflow](docs/workflow.md) | Job plans, followed by detector records when bound jobs run |
-| Recompute numerical summaries | [Numerical studies](docs/experiments.md) | Response-model tables, estimates and reduced-feature diagnostics |
+| Verify release and search decisions | [Verification](docs/experiments.md) | Invariant checks, decision replays and matched detector comparisons |
 
-Numerical studies use prescribed contrasts and modeled responses. Use held-out predictions from executed detector jobs to assess detection accuracy. Device measurements require logs from the device.
+Only completed detector jobs with held-out predictions support detection accuracy claims. Device measurements require logs from the device.
 
 ## Quick check
 

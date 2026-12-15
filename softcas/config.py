@@ -177,6 +177,9 @@ def validate_config(d, formal=False):
                 raise ValueError(
                     "Round budget and cumulative stage epoch allowance differ"
                 )
+    limit = d.get("retained_checkpoints", 8)
+    if type(limit) is not int or not 1 <= limit <= 8:
+        raise ValueError("Retain between one and eight releases")
     sessions = d.get("report_measurement_sessions", 1)
     if isinstance(sessions, bool) or not isinstance(sessions, int) or sessions < 1:
         raise ValueError("Positive integer reporting measurement sessions required")

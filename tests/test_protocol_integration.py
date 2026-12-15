@@ -442,10 +442,6 @@ class AnalysisDeliveryTests(unittest.TestCase):
             self.assertTrue((root / "rendered/quality.pdf").is_file())
             self.assertTrue((root / "rendered/quality.tex").is_file())
 
-    def test_supplementary_source_manifest_is_frozen(self):
-        m = self.module("study_probe", "studies/run.py").verify_sources()
-        self.assertEqual((m["feature_cases"], m["feature_main_cases"]), (5502, 420))
-
 
 if __name__ == "__main__":
     unittest.main()

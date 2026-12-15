@@ -17,7 +17,7 @@ Only the last two rows use a cumulative budget across four stages. Each budget u
 
 - Start from the new template and reapply local asset paths and calibrated limits. For an older `native_r<budget>` file, use the corresponding `native_rounds_<budget>` file to preserve the schedule.
 - Use `native_epochs` for `proposal_protocol` and `native_detector_selection` for the native development selection scope. Keep software fixture locks separate.
-- Regenerate job matrices and development locks from their inputs. The protocol digest changed. Preserve original plans and locks alongside completed runs for reproducibility.
+- Rebuild job matrices and development locks from their inputs. The protocol digest changed. Preserve original plans and locks alongside completed runs for reproducibility.
 - The example binding inventory uses `budget_rounds_<budget>.json` paths. Set the paths in your private copy to the actual local asset names.
 
 ## Prepare the data and initialization

@@ -371,18 +371,5 @@
       "empty_donor",
       "weak_donor"
     ]
-  },
-  "legacy_numerical": {
-    "reference": "numerical_response",
-    "budget_coordinates": 1000,
-    "main_controller": "Q2",
-    "lambda": 10.0,
-    "native_local_block_epochs": 32,
-    "native_logit_block_epochs": 16,
-    "feature_model_is_separate": true,
-    "existing_interpolated_alpha": [
-      0.5,
-      0.7
-    ]
   }
 }

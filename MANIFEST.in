@@ -1,8 +1,6 @@
 include README.md THIRD_PARTY_NOTICES.md
 recursive-include configs *.json
 include docs/workflow.md docs/experiments.md
-include analysis/recompute.py analysis/plot_continuation.py
-include studies/continuation/generate.py studies/continuation/feedback.py
-include studies/time_and_revisits/generate.py
+include analysis/render_results.py
 recursive-exclude configs *.private.json
 global-exclude *.py[cod]

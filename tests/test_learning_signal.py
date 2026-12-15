@@ -6,7 +6,7 @@ import torch
 from softcas.cache import PackageCache
 from softcas.engine import initial_state
 from softcas.state import Structure, FitSettings
-from softcas.toy_learning import TeacherBackend, teacher_split, fitting_probe
+from learning_fixture import TeacherBackend, teacher_split, fitting_probe
 
 
 class LearningSignalTests(unittest.TestCase):

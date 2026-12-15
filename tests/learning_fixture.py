@@ -10,9 +10,9 @@ import hashlib
 import torch
 from torch import nn
 
-from .backend import Backend
-from .data import Split
-from .state import PortSpec, canonical, digest, freeze_tensors
+from softcas.backend import Backend
+from softcas.data import Split
+from softcas.state import PortSpec, canonical, digest, freeze_tensors
 
 
 class IdentityPortBase(nn.Module):

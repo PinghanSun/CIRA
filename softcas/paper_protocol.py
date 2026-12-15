@@ -231,16 +231,6 @@ def settings():
                 "weak_donor",
             ],
         },
-        "legacy_numerical": {
-            "reference": "numerical_response",
-            "budget_coordinates": 1000,
-            "main_controller": "Q2",
-            "lambda": 10.0,
-            "native_local_block_epochs": 32,
-            "native_logit_block_epochs": 16,
-            "feature_model_is_separate": True,
-            "existing_interpolated_alpha": [0.5, 0.7],
-        },
     }
 
 
@@ -583,6 +573,9 @@ def export(directory, config_root):
         )
         template["kind"] = kind
         template["diagnostic"].update(extra)
+        if kind == "continuation":
+            template["diagnostic"]["fit_epochs"] = 8
+            template["output"] = "BIND/new_continuation_output"
         save(name + "_native_snapshot.example.json", template)
     save(
         "registry.example.json",

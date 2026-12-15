@@ -25,6 +25,7 @@ from .reporting import export_matrix, write_csv
 from .resources import Cost, Ledger
 from .runtime import MemoryGuard
 from .state import Structure, FitSettings, State, canonical, digest
+from .releases import available_releases, release_window, restore_releases
 from .storage import BoundedStore, CheckpointStore, atomic_write
 from .transport import PeerService, PeerServer, LiveExchange, TcpClient
 from .interventions import RuntimeInterventions
@@ -139,7 +140,13 @@ def execute_trajectory(job, resume=False):
     progress = (
         read_json(progress_file)
         if progress_file.exists()
-        else {"job": identity, "completed": [], "states": {}, "status": "new"}
+        else {
+            "job": identity,
+            "completed": [],
+            "states": {},
+            "releases": {},
+            "status": "new",
+        }
     )
     if progress["job"] != identity:
         raise ValueError("Resume job/data/method identity differs")
@@ -368,15 +375,16 @@ def execute_trajectory(job, resume=False):
             release.records = DurableRecords(directory / "target_transfers.jsonl")
             backend.release_service = release
             release.ensure_incumbent(backend, states[client], cache, ledger, config)
-            retained = []
-            for state_hash in sorted(stores[client].index):
-                try:
-                    saved = stores[client].load(state_hash)
-                    if all(k in cache for k in saved.C):
-                        interventions.require_state(saved)
-                        retained.append(saved)
-                except (OSError, KeyError):
-                    continue
+            limit = config.get("retained_checkpoints", 8)
+            prior = restore_releases(
+                stores[client],
+                progress["releases"].get(client, []),
+                states[client],
+                limit,
+            )
+            retained = available_releases(prior, cache)
+            for saved in retained:
+                interventions.require_state(saved)
             progress.update(status="active", active=marker)
             atomic_write(progress_file, canonical(progress))
             result = run_stage(
@@ -391,6 +399,11 @@ def execute_trajectory(job, resume=False):
                 evaluator=evaluators[client],
                 owner=client,
             )
+            window = release_window(
+                prior, result.audit, result.deployed, remote=True, limit=limit
+            )
+            stores[client].pin("released", window)
+            progress["releases"][client] = [s.hash for s in window]
             states[client] = result.deployed
             stores[client].pin("deployed", [result.deployed])
             for package in result.published:

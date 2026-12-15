@@ -1,10 +1,9 @@
-"""Regression checks for detector templates and numerical companion catalogs."""
+"""Regression checks for detector templates and protocol exports."""
 
 import json
 import unittest
 from pathlib import Path
 
-from analysis.recompute import response_series
 from softcas.config import load_config
 from softcas.paper_protocol import build_matrix, native_config, settings
 
@@ -42,31 +41,3 @@ class DetectorTemplateTests(unittest.TestCase):
                         json.loads(path.read_bytes()),
                         native_config(CONFIGS, epochs, attempts),
                     )
-
-
-class NumericalCatalogTests(unittest.TestCase):
-    tables = [
-        "endpoints",
-        "ledger",
-        "label_attribution",
-        "domain_scores",
-        "client_stage_scores",
-        "search_replay",
-        "strict_preset_pairs",
-    ]
-
-    def test_series_uses_original_identifier_and_ignores_other_tables(self):
-        files = [f"archived_model_{name}.csv" for name in self.tables]
-        self.assertEqual(
-            response_series(files + ["other_endpoints.csv"]), "archived_model"
-        )
-
-    def test_refuse_missing_ambiguous_and_mixed_series(self):
-        files = [f"model_{name}.csv" for name in self.tables]
-        for rows in (
-            [],
-            files + ["second_strict_preset_pairs.csv"],
-            files[1:] + ["other_endpoints.csv"],
-        ):
-            with self.subTest(files=rows), self.assertRaises(ValueError):
-                response_series(rows)
