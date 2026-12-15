@@ -1,5 +1,5 @@
 {
-  "extends": "native_rounds_1000.json",
+  "extends": "archived_500epochs_64attempts.json",
   "purpose": "DEVELOPMENT",
   "fitting": {
     "unit": "epochs",

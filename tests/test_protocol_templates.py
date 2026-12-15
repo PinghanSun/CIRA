@@ -22,7 +22,9 @@ class DetectorTemplateTests(unittest.TestCase):
         self.assertEqual(current["attempts"], 16)
         for rounds in (300, 500, 1000):
             with self.subTest(rounds=rounds):
-                archived = load_config(CONFIGS / f"native_rounds_{rounds}.json")
+                archived = load_config(
+                    CONFIGS / f"archived_{rounds // 2}epochs_64attempts.json"
+                )
                 self.assertEqual(archived["round_budget"]["per_client"], rounds)
                 self.assertEqual(archived["fitting"]["stage_epochs"], rounds // 2)
                 self.assertEqual(archived["attempts"], 64)

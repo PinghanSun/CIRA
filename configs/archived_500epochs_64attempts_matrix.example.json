@@ -1,6 +1,6 @@
 {
   "formal": false,
-  "algorithm_config": "configs/native_rounds_1000.json",
+  "algorithm_config": "configs/archived_500epochs_64attempts.json",
   "primary_detector": "YOLOv8n",
   "clients": [
     "0",
@@ -15,7 +15,7 @@
     1004,
     1005
   ],
-  "output_root": "runs/native_rounds_1000",
+  "output_root": "runs/archived_500epochs_64attempts",
   "datasets": {
     "ControlledFog": {
       "registries": {
@@ -134,7 +134,7 @@
         "host": "",
         "port": 18760
       },
-      "config": "configs/native_rounds_1000.json",
+      "config": "configs/archived_500epochs_64attempts.json",
       "overrides": {
         "deployment": {
           "default_endpoint": {
@@ -150,7 +150,7 @@
         "host": "",
         "port": 18761
       },
-      "config": "configs/native_rounds_1000.json",
+      "config": "configs/archived_500epochs_64attempts.json",
       "overrides": {
         "deployment": {
           "default_endpoint": {
@@ -166,7 +166,7 @@
         "host": "",
         "port": 18762
       },
-      "config": "configs/native_rounds_1000.json",
+      "config": "configs/archived_500epochs_64attempts.json",
       "overrides": {
         "deployment": {
           "default_endpoint": {
@@ -182,7 +182,7 @@
         "host": "",
         "port": 18763
       },
-      "config": "configs/native_rounds_1000.json",
+      "config": "configs/archived_500epochs_64attempts.json",
       "overrides": {
         "deployment": {
           "default_endpoint": {

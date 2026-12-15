@@ -26,7 +26,9 @@ class CurrentNativeTests(unittest.TestCase):
         self.assertEqual(
             (c["fitting"]["local_epochs"], c["fitting"]["receiving_epochs"]), (8, 4)
         )
-        old = json.loads((ROOT / "configs/native_rounds_1000.json").read_text())
+        old = json.loads(
+            (ROOT / "configs/archived_500epochs_64attempts.json").read_text()
+        )
         self.assertEqual(
             (old["fitting"]["local_epochs"], old["fitting"]["receiving_epochs"]),
             (32, 16),

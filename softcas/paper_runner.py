@@ -117,7 +117,7 @@ def compile_matrix(matrix, bindings, config_root, output):
             if registry.get("exposure_policy", "single_exposure") != r["exposure"]:
                 raise ValueError("Stream exposure policy differs from recipe")
             template = (
-                "native_rounds_1000.json"
+                "archived_500epochs_64attempts.json"
                 if r["phase"] == "archived_round_protocol"
                 else "detector_development.json"
             )

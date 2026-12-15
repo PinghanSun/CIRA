@@ -8,8 +8,8 @@ The proposal protocol `native_epochs` specifies how fitted candidates consume op
 | --- | ---: | ---: | ---: |
 | [Default development](../configs/detector_development.json) | 100 | 16 | 8 / 4 |
 | [Development grid](../configs/paper/) | 50, 100, 200 | 8, 16, 32 | 8 / 4 |
-| [Archived budget 300](../configs/native_rounds_300.json), [500](../configs/native_rounds_500.json), [1000](../configs/native_rounds_1000.json) | 150, 250, 500 | 64 | 32 / 16 |
-| [Extended development](../configs/native_rounds_2000.development.json) | 1000 | 48 | 32 / 16 |
+| [Archived budget 300](../configs/archived_150epochs_64attempts.json), [500](../configs/archived_250epochs_64attempts.json), [1000](../configs/archived_500epochs_64attempts.json) | 150, 250, 500 | 64 | 32 / 16 |
+| [Extended development](../configs/extended_1000epochs_48attempts.development.json) | 1000 | 48 | 32 / 16 |
 
 Only the last two rows use a cumulative budget across four stages. Each budget unit permits two fitting epochs. Communication events are counted separately. The archived matrix and context examples retain their original budget.
 
@@ -19,10 +19,10 @@ The default detector template is `detector_development.json`. The older `native_
 
 ### Updating a local configuration
 
-- Start from the new template and reapply local asset paths and calibrated limits. For an older `native_r<budget>` file, use the corresponding `native_rounds_<budget>` file to preserve the schedule.
+- Start from the new template and reapply local asset paths and calibrated limits. For a four-stage budget of 300, 500 or 1000 units, select the archived template with 150, 250 or 500 epochs per stage, respectively. The 2000-unit extension uses 1000 epochs per stage and 48 attempts.
 - Use `native_epochs` for `proposal_protocol` and `native_detector_selection` for the native development selection scope. Keep software fixture locks separate.
 - Rebuild job matrices and development locks from their inputs. The protocol digest changed. Preserve original plans and locks alongside completed runs for reproducibility.
-- The example binding inventory uses `budget_rounds_<budget>.json` paths. Set the paths in your private copy to the actual local asset names.
+- The example binding inventory uses `budget_<epochs>epochs_64attempts.json` paths. Set the paths in your private copy to the actual local asset names.
 
 ## Prepare the data and initialization
 

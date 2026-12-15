@@ -10,7 +10,8 @@ from softcas.proposals import ProposalFactory
 class ExtendedBudgetContractTests(Fixture):
     def test_extended_budget_stage_allowance_and_actual_loader_size(self):
         c = load_config(
-            Path(__file__).parents[1] / "configs/native_rounds_2000.development.json"
+            Path(__file__).parents[1]
+            / "configs/extended_1000epochs_48attempts.development.json"
         )
         self.assertEqual(
             c["round_budget"], dict(per_client=2000, stages=4, epochs_per_round=2)
@@ -22,13 +23,14 @@ class ExtendedBudgetContractTests(Fixture):
         with self.assertRaises(ValueError):
             load_config(
                 Path(__file__).parents[1]
-                / "configs/native_rounds_2000.development.json",
+                / "configs/extended_1000epochs_48attempts.development.json",
                 formal=True,
             )
 
     def test_stale_stage_budget_is_rejected(self):
         c = load_config(
-            Path(__file__).parents[1] / "configs/native_rounds_2000.development.json"
+            Path(__file__).parents[1]
+            / "configs/extended_1000epochs_48attempts.development.json"
         )
         c["fitting"]["stage_epochs"] = 500
         with self.assertRaisesRegex(ValueError, "allowance differ"):
