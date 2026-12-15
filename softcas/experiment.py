@@ -165,6 +165,7 @@ def execute_trajectory(job, resume=False):
         detector["preprocessing"],
         detector["image_size"],
         config["runtime"],
+        formal=formal,
     )
     if config.get("cost_profile"):
         backend.cost_profile = CostProfile(

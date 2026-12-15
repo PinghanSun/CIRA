@@ -116,6 +116,7 @@ def evaluate_rgb(spec):
         detector["preprocessing"],
         detector["image_size"],
         config["runtime"],
+        formal=formal,
     )
     state = State.load(spec["state"])
     if state.hash != spec["deployed_sha256"]:

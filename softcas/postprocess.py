@@ -3,6 +3,35 @@
 from __future__ import annotations
 import torch
 
+CONFIDENCE = 0.001
+
+
+def check_frozen_classes(head, labels, end2end=False):
+    """Detect permanently suppressed classes in a frozen YOLO detection head."""
+    scales = getattr(head, "one2one_cv3" if end2end else "cv3", None)
+    if not scales:
+        raise ValueError("Cannot verify the active YOLO classifier")
+    blocked = set(range(len(labels)))
+    for branch in scales:
+        layer = branch[-1]
+        if not isinstance(layer, torch.nn.Conv2d) or layer.out_channels != len(labels):
+            raise ValueError("Unexpected classifier projection for the frozen labels")
+        weights = layer.weight.detach().flatten(1)
+        if layer.bias is None:
+            blocked.clear()
+            continue
+        biases = layer.bias.detach()
+        if not torch.isfinite(weights).all() or not torch.isfinite(biases).all():
+            raise ValueError("Nonfinite frozen classifier parameters")
+        zero_rows = (weights == 0).all(dim=1)
+        low = biases.sigmoid() <= CONFIDENCE
+        blocked.intersection_update(torch.where(zero_rows & low)[0].tolist())
+    if blocked:
+        names = ", ".join(labels[i] for i in sorted(blocked))
+        raise ValueError(
+            f"Frozen classes cannot clear the detection threshold at any scale: {names}"
+        )
+
 
 def fixed_nms(boxes, scores, classes, iou_threshold, maximum):
     if not len(boxes):
@@ -29,7 +58,7 @@ def decode(
     predictions,
     classes,
     end2end=False,
-    confidence=0.001,
+    confidence=CONFIDENCE,
     iou=0.7,
     maximum=300,
     maximum_candidates=30000,

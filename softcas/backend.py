@@ -273,6 +273,8 @@ class YoloBackend(Backend):
         preprocessing,
         image_size=64,
         runtime=None,
+        *,
+        formal=False,
     ):
         import ultralytics
         from ultralytics import YOLO
@@ -305,6 +307,10 @@ class YoloBackend(Backend):
             )
         self.label_count = len(self.base.names)
         self.end2end = getattr(self.base, "end2end", False)
+        if formal:
+            from .postprocess import check_frozen_classes
+
+            check_frozen_classes(self.base.model[-1], labels, self.end2end)
         self.port_modules = tuple(f"model.{i}" for i in port_indices)
         if len(set(port_indices)) != 6:
             raise ValueError("Six distinct declared YOLO feature ports required")
