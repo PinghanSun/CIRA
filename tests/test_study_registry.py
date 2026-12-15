@@ -38,8 +38,6 @@ class StudyRegistryTests(unittest.TestCase):
         )
         self.assertEqual(self.study["unique_trajectories"], 3420)
         self.assertEqual(self.study["analysis_views"], 5130)
-        self.assertEqual(len(self.study["rgb_endpoint_views"]), 1260)
-        self.assertEqual(self.study["extra_rgb_training"], 0)
 
     def test_selected_alternative_changes_anchor_not_count(self):
         spec = example()
@@ -55,12 +53,16 @@ class StudyRegistryTests(unittest.TestCase):
             {r["id"] for r in self.study["trajectories"]},
         )
 
-    def test_no_unbound_or_external_recipe_is_runnable(self):
-        self.assertTrue(all(not r["runnable"] for r in self.study["trajectories"]))
+    def test_registry_only_contains_recipe_identities(self):
         self.assertTrue(
-            all(r["status"] == "planned_not_run" for r in self.study["trajectories"])
+            all(
+                set(r) == {"id", "recipe", "first_block"}
+                for r in self.study["trajectories"]
+            )
         )
-        self.assertEqual(self.study["external_adapters_implemented"], [])
+        self.assertEqual(
+            summarize_completed(self.study, [])["independent_completed"], 0
+        )
 
     def test_local_donor_levels_share_exact_anchor(self):
         rows = {r["id"]: r for r in self.study["trajectories"]}

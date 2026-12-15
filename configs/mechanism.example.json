@@ -23,5 +23,5 @@
     "fit_fields": "phi_beta"
   },
   "_continuation": "For the four-way comparison use kind continuation with include_reset_local_only enabled. Keep z, h and C fixed. Reset only local weights, only receiving logits, both or neither. Use a new optimizer in each branch and match the minibatch order.",
-  "_matched_work": "For kind=matched_work supply records, policies, pair_fields, tolerance and a new output. Optional expected_pairs locks planned pair identities and retains even completely missing pairs. Flat records require each pair identity, policy, status=completed, work_unit, target_work, actual_work, value. Missing/failed/under-target/over-ceiling rows remain rejected and are never zero-filled."
+  "_matched_work": "For kind=matched_work supply records, policies, pair_fields, tolerance and a new output. Optional expected_pairs locks pair identities and retains even completely missing pairs. Flat records require each pair identity, policy, status=completed, work_unit, target_work, actual_work, value. Missing/failed/under-target/over-ceiling rows remain rejected and are never zero-filled."
 }

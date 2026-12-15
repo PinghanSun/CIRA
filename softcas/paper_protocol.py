@@ -298,7 +298,6 @@ def build_matrix(protocol=None, blocks=None):
             jobs[key] = {
                 "id": key,
                 "recipe": recipe,
-                "status": "not_executed",
                 "first_block": block,
             }
         views.append(
@@ -391,7 +390,6 @@ def build_matrix(protocol=None, blocks=None):
         "views": views,
         "unique_jobs": len(jobs),
         "view_counts": {b: sum(v["block"] == b for v in views) for b in sorted(blocks)},
-        "execution_started": False,
     }
 
 
@@ -445,7 +443,6 @@ def build_receiver_study(scope, seeds=None):
                 {
                     "id": digest(paired_recipe),
                     "recipe": paired_recipe,
-                    "status": "not_executed",
                     "first_block": "receiver_study",
                 }
             )
@@ -535,7 +532,6 @@ def export(directory, config_root, *, group=None):
         }
 
     save("protocol.json", settings())
-    save("matrix.json", build_matrix())
     for e, k in itertools.product((50, 100, 200), (8, 16, 32)):
         save(f"detector_{e}epochs_{k}attempts.json", native_config(config_root, e, k))
     for d, v in DETECTORS.items():

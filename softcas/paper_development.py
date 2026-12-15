@@ -167,14 +167,23 @@ def freeze_matrix(matrix, lock):
         key = digest(recipe)
         old_to_new[job["id"]] = key
         jobs.setdefault(
-            key, {**job, "id": key, "recipe": recipe, "status": "not_executed"}
+            key, {"id": key, "recipe": recipe, "first_block": job["first_block"]}
         )
     result = {
-        **matrix,
+        **{
+            k: matrix[k]
+            for k in (
+                "schema",
+                "protocol_sha256",
+                "view_counts",
+                "receiver_study",
+                "selected_seeds",
+            )
+            if k in matrix
+        },
         "jobs": list(jobs.values()),
         "unique_jobs": len(jobs),
         "views": [{**v, "job_id": old_to_new[v["job_id"]]} for v in matrix["views"]],
         "development_evidence_sha256": lock["evidence_sha256"],
-        "execution_started": False,
     }
     return result

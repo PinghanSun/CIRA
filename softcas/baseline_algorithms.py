@@ -323,7 +323,7 @@ def pq_prune_layer(weights, mask, *, p, q, eta, scale):
 
 
 def dcfcl_affinity(gradients, parameters, model_similarity_weight):
-    """DCFCL gradient cosine + sw * parameter cosine; no coalition/trainer claim."""
+    """DCFCL gradient cosine + sw * parameter cosine."""
     weight = _finite(model_similarity_weight, "Model-similarity weight")
     if weight < 0 or len(gradients) != len(parameters) or not gradients:
         raise ValueError("Matched nonempty client vectors and nonnegative sw required")

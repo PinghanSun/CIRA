@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from softcas.config import load_config
-from softcas.paper_protocol import build_matrix, export, native_config, settings
+from softcas.paper_protocol import export, native_config, settings
 
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
@@ -56,7 +56,7 @@ class DetectorTemplateTests(unittest.TestCase):
             self.assertTrue(0 < e3["total_peer_mass"] < 1)
 
     def test_optional_templates_export_separately_without_overwrite(self):
-        counts = {"data": 5, "devices": 7, "baselines": 4, "studies": 10}
+        counts = {"data": 5, "devices": 7, "baselines": 4, "studies": 5}
         with tempfile.TemporaryDirectory() as tmp:
             for group, count in counts.items():
                 root = Path(tmp) / group
@@ -91,9 +91,7 @@ class DetectorTemplateTests(unittest.TestCase):
             self.assertEqual(
                 json.loads((paper / "protocol.json").read_bytes()), settings()
             )
-            self.assertEqual(
-                json.loads((paper / "matrix.json").read_bytes()), build_matrix()
-            )
+            self.assertFalse((paper / "matrix.json").exists())
             for epochs in (50, 100, 200):
                 for attempts in (8, 16, 32):
                     with self.subTest(epochs=epochs, attempts=attempts):

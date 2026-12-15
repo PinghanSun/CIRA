@@ -1,4 +1,7 @@
-"""Verify a recorded detector readout without running training or loading weights."""
+"""Test the detector output writer."""
+
+import hashlib
+import json
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,7 +10,7 @@ import unittest
 import torch
 
 from softcas.coco_evaluation import coco_bbox_report
-from softcas.detection_evidence import write_detections, verify_detections, FILENAME
+from softcas.detection_evidence import write_detections, FILENAME
 
 
 class DetectionEvidenceTests(unittest.TestCase):
@@ -32,42 +35,24 @@ class DetectionEvidenceTests(unittest.TestCase):
             )
         ]
         self.report = coco_bbox_report(self.pred, self.gt, ["person"])
-        evidence = write_detections(
+        self.output = write_detections(
             self.path, "a" * 64, self.split, ["person"], self.pred, self.gt, self.report
         )
-        self.row = dict(
-            deployed="a" * 64,
-            test_manifest=self.split.identity,
-            client="0",
-            stage=1,
-            domain="fog",
-            detections=evidence,
-            metric="AP50:95",
-            score=self.report["AP50_95"],
+
+    def test_writer_preserves_boxes_and_image_identity(self):
+        payload = json.loads(self.path.read_bytes())
+        self.assertEqual(payload["predictions"], [v.tolist() for v in self.pred])
+        self.assertEqual(payload["image_sha256"], ["c" * 64])
+        self.assertEqual(payload["role"], "T")
+        self.assertEqual(
+            self.output["sha256"], hashlib.sha256(self.path.read_bytes()).hexdigest()
         )
 
-    def test_saved_test_evidence_and_exact_binding(self):
-        result = verify_detections(self.path, [self.row])
-        self.assertTrue(result["verified"])
-        self.assertAlmostEqual(result["AP50_95"], 1)
-        for field, value in [
-            ("score", 0),
-            ("client", "1"),
-            ("stage", 2),
-            ("domain", "snow"),
-            ("deployed", "x"),
-            ("test_manifest", "other"),
-            ("metric", "AP50"),
-        ]:
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                verify_detections(self.path, [{**self.row, field: value}])
-
-    def test_modified_or_duplicated_evidence_is_rejected(self):
+    def test_image_count_must_match(self):
         with self.assertRaises(ValueError):
-            verify_detections(self.path, [self.row, self.row])
-        self.path.write_bytes(self.path.read_bytes() + b" ")
-        with self.assertRaises(ValueError):
-            verify_detections(self.path, [self.row])
+            write_detections(
+                self.path, "a" * 64, self.split, ["person"], [], self.gt, self.report
+            )
 
     def test_only_complete_test_splits(self):
         for changes in (

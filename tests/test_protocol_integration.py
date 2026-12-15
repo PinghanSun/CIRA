@@ -400,85 +400,27 @@ class ExposureTests(unittest.TestCase):
             self.assertEqual(batches.fit_visits, [0])
 
 
-class AnalysisDeliveryTests(unittest.TestCase):
+class ReceiverComparisonTests(unittest.TestCase):
     def test_receiver_arms_are_distinct_for_each_seed(self):
         from softcas.paper_protocol import build_receiver_study
-        from softcas.render_results import endpoint_key
 
         jobs = build_receiver_study("extended")["jobs"]
-        keys = set()
-        for job in jobs:
-            r = job["recipe"]
-            cell = f"{r['dataset']}/{r['detector']}"
-            keys.add(endpoint_key(dict(r, cell=cell)))
+        recipes = [j["recipe"] for j in jobs]
+        keys = {
+            (r["dataset"], r["detector"], r["method"], r["ablation"], r["seed"])
+            for r in recipes
+        }
         self.assertEqual(len(keys), len(jobs))
         self.assertEqual(
-            {arm for _, arm, _ in keys},
-            {"softcas", "softcas/no_handoff", "softcas/no_gain", "serial", "DeModCL"},
+            {(method, ablation) for _, _, method, ablation, _ in keys},
+            {
+                ("softcas", "none"),
+                ("softcas", "no_handoff"),
+                ("softcas", "no_gain"),
+                ("serial", "none"),
+                ("DeModCL", "none"),
+            },
         )
-
-    def test_report_rejects_non_detector_scopes_without_writing_tables(self):
-        from softcas.render_results import render
-
-        with tempfile.TemporaryDirectory() as t:
-            root = Path(t)
-            for scope in (
-                "software_fixture",
-                "independent_feature",
-                "numerical_record",
-            ):
-                with self.subTest(scope=scope):
-                    with self.assertRaisesRegex(ValueError, "native_detector"):
-                        render(
-                            {"evidence_scope": scope, "trajectory_files": []},
-                            root / "report",
-                        )
-                    self.assertFalse((root / "report").exists())
-
-    def test_report_rejects_development_and_unbound_results(self):
-        from softcas.render_results import render
-
-        with tempfile.TemporaryDirectory() as t:
-            root = Path(t)
-            recipe = next(
-                job["recipe"]
-                for job in build_matrix(blocks=["BDD"])["jobs"]
-                if job["recipe"]["phase"] == "formal"
-            )
-            from softcas.state import digest
-
-            record = dict(
-                complete=True,
-                study_kind="native_detector",
-                role="FORMAL",
-                purpose="FORMAL",
-                metric="AP50:95",
-                selection_metric="final_macro_seen",
-                paper_recipe=recipe,
-                paper_job_id=digest(recipe),
-                cell=recipe["dataset"] + "/" + recipe["detector"],
-                method=recipe["method"],
-                seed=recipe["seed"],
-                ablation=recipe["ablation"],
-            )
-            for changes, message in [
-                ({"purpose": "DEVELOPMENT"}, "formal native"),
-                ({"role": "DEV"}, "formal native"),
-                ({"formal": False}, "formal native"),
-                ({"paper_job_id": "mismatch"}, "bound detector"),
-                ({"complete": False}, "No complete"),
-                ({}, "test_matrix"),
-            ]:
-                with self.subTest(changes=changes):
-                    binding = write(root / "trajectory.json", {**record, **changes})
-                    spec = {
-                        "evidence_scope": "native_detector",
-                        "trajectory_files": [binding],
-                        "seeds": [recipe["seed"]],
-                    }
-                    with self.assertRaisesRegex(ValueError, message):
-                        render(spec, root / "report")
-                    self.assertFalse((root / "report").exists())
 
     def test_paired_errors_are_symmetric_and_preserve_missing_seeds(self):
         from softcas.reporting import paired_effects

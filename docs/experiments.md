@@ -13,7 +13,7 @@ For each client, the release window contains the last eight distinct successfull
 
 Let H be the release history in chronological order. The invariant is that the stored window equals the first k distinct elements of reverse(H), with 1 ≤ k ≤ 8. It holds for the empty history. Rejection leaves H unchanged. Acknowledged activation of x puts x first, removes any earlier occurrence of x and keeps the first k−1 other entries in their prior order. Every entry needed by that operation is in the old window. Induction therefore preserves both the order and the cap.
 
-The checker enumerates each permitted cap and window length. State identities enter the transition only through equality. A newly activated state may equal an older entry or differ from every retained entry. The checker covers each such position, rejection, missing acknowledgement and each subset of versions with available dependencies. The filter runs after truncation. Missing dependencies cannot admit an older checkpoint.
+The checker enumerates each permitted cap and window length. State identities enter the transition only through equality. A newly activated state may equal an older entry or differ from every retained entry. The checker covers each such position, rejection, missing acknowledgement and each subset of versions with available dependencies. The filter runs after truncation.
 
 The [release implementation](../softcas/releases.py) reads the per-client list in the trajectory progress file. The persistent object index also contains unapproved candidates and has no authority to grant eligibility. The [storage tests](../tests/test_release_window.py) check recovery, corruption and dependency loss. The finite check covers window transitions under the stated identity and acknowledgement assumptions. Storage, transport and detector accuracy require separate checks.
 
@@ -23,7 +23,7 @@ Follow the [detector workflow](workflow.md) to bind images, annotations, checkpo
 
 Compare the full policy with `no_gain` and `no_handoff` in separate trajectories with the same initial model, split, seed, stage order, contact opportunities and budget limits. Record actual update counts and release outcomes. Summarize paired final seen-domain AP by federation seed. Client stages within a trajectory are dependent.
 
-Formal runs check the frozen classifier at each detection scale. When a class has all-zero output weights, its bias alone sets its score at that scale. If the score is fixed at or below the decoding threshold at every scale, the run stops and reports the affected label. This check tests whether a class can clear the threshold. Measure recall separately on held-out images.
+Formal runs check the frozen classifier at each detection scale. When a class has all-zero output weights, its bias alone sets its score at that scale. If the score is fixed at or below the decoding threshold at every scale, the run stops and reports the affected label.
 
 ## Decision replay
 
@@ -65,6 +65,6 @@ The decision file is written before T is read. The output directory includes ini
 Run the test suite from a source checkout with the development dependencies installed.
 
 ```sh
-python -m pip install -e ".[yolo,plots,dev]"
+python -m pip install -e ".[yolo,dev]"
 python -m unittest discover -s tests -q
 ```

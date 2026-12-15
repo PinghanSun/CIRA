@@ -22,8 +22,6 @@ def main():
             "partition",
             "relocate-registry",
             "prepare-base",
-            "plan",
-            "study-plan",
             "study-bindings",
             "study-bind",
             "development-lock",
@@ -31,7 +29,6 @@ def main():
             "external-bind",
             "study-compile",
             "study-run",
-            "study-report",
             "conditions",
             "rgb-readout",
             "external-check",
@@ -45,7 +42,6 @@ def main():
             "calibrate",
             "register-trt-cost",
             "diagnostic",
-            "report",
             "predict",
             "target-status",
         ),
@@ -109,19 +105,6 @@ def main():
         from .prepare import prepare_base
 
         result = prepare_base(spec)
-    elif args.command == "plan":
-        from .experiment import build_plan
-
-        result = build_plan(spec)
-    elif args.command == "study-plan":
-        from .study import build_study
-
-        if spec.get("development_lock"):
-            from .bindings import native_study
-
-            result = native_study(spec)
-        else:
-            result = build_study(spec)
     elif args.command == "study-bindings":
         from .study_execution import binding_template
 
@@ -174,15 +157,6 @@ def main():
             value = load(spec["adapter"])
             spec["adapter"] = value.get("adapter", value)
         result = execute_external(spec, resume=args.resume)
-    elif args.command == "study-report":
-        from .study import summarize_completed, primary_contrasts
-
-        study = load(spec["study_registry"])
-        records = [load(path) for path in spec["trajectory_files"]]
-        result = {
-            "summary": summarize_completed(study, records, spec.get("metric", "seen")),
-            "primary": primary_contrasts(study, records, spec.get("metric", "seen")),
-        }
     elif args.command == "decision-audit":
         from .decision_audit import audit_files
 
@@ -271,45 +245,6 @@ def main():
         from .diagnostics import run_diagnostic_job
 
         result = run_diagnostic_job({**spec, "output": args.output or spec["output"]})
-    elif args.command == "report":
-        from .tables import export_tables
-        from .reporting import write_csv
-
-        records = [load(path) for path in spec["trajectory_files"]]
-        if any(not r.get("complete", False) for r in records):
-            raise ValueError(
-                "Incomplete seed trajectories must remain missing, not be filled with zero"
-            )
-        output = Path(args.output or spec["output"])
-        main = [r for r in records if r.get("ablation", "none") == "none"]
-        export_tables(main, output)
-        interventions = {
-            "nas_only": "fix h",
-            "hpo_only": "fix z",
-            "no_handoff": "restrict parent families",
-            "no_refine": "remove Refine",
-            "discrete": "one-hot receiving with no continuous beta fitting",
-            "no_gain": "set predicted mean only to zero",
-        }
-        rows = [
-            {
-                **r,
-                "variant": r["ablation"],
-                "only_changed_rule": interventions[r["ablation"]],
-            }
-            for r in records
-            if r.get("ablation", "none") != "none"
-        ]
-        write_csv(
-            output / "T6_ablation.csv",
-            rows,
-            ("variant", "only_changed_rule", "cell", "seed", "seen", "F_total"),
-        )
-        result = {
-            "main_trajectories": len(main),
-            "ablation_trajectories": len(rows),
-            "output": str(output),
-        }
     else:
         from .inference import predict_deployed
 
@@ -318,7 +253,6 @@ def main():
         "prepare-data",
         "partition",
         "relocate-registry",
-        "report",
         "join-nodes",
         "diagnostic",
         "mechanism",

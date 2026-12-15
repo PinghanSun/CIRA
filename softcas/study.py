@@ -1,4 +1,4 @@
-"""Deduplicated native study registration, not an execution/performance claim."""
+"""Deduplicated native study registration."""
 
 from __future__ import annotations
 
@@ -110,17 +110,9 @@ def build_study(spec):
             )
             identity = hashlib.sha256(canonical(recipe)).hexdigest()
             if identity not in trajectories:
-                blockers = ["Verify native input, calibration and topology bindings"]
-                if not selection_locked:
-                    blockers.append("development selection is an unlocked example")
-                if method in EXTERNAL:
-                    blockers.append("Implement and qualify the external native adapter")
                 trajectories[identity] = dict(
                     id=identity,
                     recipe=recipe,
-                    status="planned_not_run",
-                    runnable=False,
-                    blockers=blockers,
                     first_block=block,
                 )
             views.append(
@@ -189,20 +181,8 @@ def build_study(spec):
     )
     add("N11", ("serial",), [dict(serial_rule=r) for r in SERIAL_RULES])
     add("N12", METHODS, [dict(rounds=r) for r in (300, 500, 1000)])
-    rgb = [
-        dict(
-            trajectory_id=row["trajectory_id"],
-            sigma=sigma,
-            status="planned_not_evaluated",
-            extra_training=False,
-        )
-        for row in views
-        if row["block"] == "N01"
-        for sigma in (0.0, 0.01, 0.03)
-    ]
     return dict(
         schema="cira.native_study.v1",
-        purpose="PLAN_ONLY_NOT_EXECUTED",
         datasets=list(datasets),
         detectors=list(detectors),
         seeds=list(seeds),
@@ -213,9 +193,6 @@ def build_study(spec):
         analysis_views=len(views),
         trajectories=list(trajectories.values()),
         views=views,
-        rgb_endpoint_views=rgb,
-        extra_rgb_training=0,
-        external_adapters_implemented=[],
         binding_contract={
             "compute": "bind calibrated F limits; do not scale actual work labels",
             "data_fraction": "bind nested whole-scene D registries, preserve V/A/T",

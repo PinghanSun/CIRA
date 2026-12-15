@@ -31,7 +31,6 @@ from softcas.model import Adapter, PortComposition
 from softcas.proposals import ProposalFactory
 from softcas.reporting import retention, paired_effects, macro_endpoints
 from softcas.partition import shared_targets, assign_groups, balance_objective
-from softcas.tables import export_tables
 from softcas.resources import Cost, Ledger, ExecutionStopped, TransferJournal
 from softcas.state import (
     State,
@@ -822,24 +821,6 @@ class EvaluationAndReportingTests(Fixture):
         self.assertEqual(set(a["assignment"]), {g["id"] for g in groups})
         self.assertLessEqual(a["objective"], a["initial_objective"])
         np.testing.assert_allclose(shared_targets(1, 2, 2, equal=True), 0.5)
-
-    def test_table_interface_keeps_missing_blank_and_rejects_fixture_AP(self):
-        with tempfile.TemporaryDirectory() as folder:
-            export_tables([], folder)
-            self.assertIn(
-                "softcas,ControlledFog/YOLOv8n,0,,",
-                Path(folder, "T2_primary.csv").read_text(encoding="utf-8-sig"),
-            )
-            with self.assertRaises(ValueError):
-                export_tables(
-                    [
-                        {
-                            "purpose": "RANDOM_INPUT_BEHAVIOR_CHECK",
-                            "metric": "AP50:95",
-                        }
-                    ],
-                    folder,
-                )
 
 
 if __name__ == "__main__":

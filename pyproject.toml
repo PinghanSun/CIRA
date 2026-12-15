@@ -18,7 +18,6 @@ dependencies = [
 
 [project.optional-dependencies]
 yolo = ["ultralytics==8.4.0"]
-plots = ["matplotlib>=3.8"]
 export = ["onnx>=1.16,<2", "onnxscript>=0.1,<1"]
 dev = ["ruff==0.12.12"]
 

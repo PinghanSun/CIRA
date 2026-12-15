@@ -1,7 +1,6 @@
-"""Regression checks for orchestration/reporting; no native training or device work."""
+"""Regression checks for orchestration/reporting."""
 
 import contextlib
-import csv
 import io
 import json
 from pathlib import Path
@@ -24,22 +23,9 @@ from softcas.experiment import (
 from softcas.model import Adapter
 from softcas.reporting import paired_effects
 from softcas.state import Package, State, freeze_tensors
-from softcas.tables import CELLS, export_tables
 
 
 class ReportingRepairTests(unittest.TestCase):
-    def record(self, **fields):
-        return dict(
-            purpose="FORMAL",
-            metric="AP50:95",
-            complete=True,
-            method="softcas",
-            cell=CELLS[0],
-            seed=1001,
-            seen=None,
-            **fields,
-        )
-
     def test_missing_paired_endpoints_stay_missing_and_do_not_change_n(self):
         values = paired_effects(
             {("cell", 1001): None, ("cell", 1002): 0.8},
@@ -58,35 +44,6 @@ class ReportingRepairTests(unittest.TestCase):
             )
         with self.assertRaises(ValueError):
             paired_effects({}, {}, ["cell"], seeds=(1001, 1001))
-
-    def test_table_export_handles_none_and_keeps_blank_primary_cell(self):
-        records = [self.record(), {**self.record(), "method": "serial", "seen": 0.7}]
-        with tempfile.TemporaryDirectory() as folder:
-            export_tables(records, folder)
-            paired = json.loads(Path(folder, "T7_paired.json").read_bytes())[0]
-            self.assertEqual(paired["n_pair"], 0)
-            with Path(folder, "T2_primary.csv").open(
-                encoding="utf-8-sig", newline=""
-            ) as f:
-                full = next(
-                    r
-                    for r in csv.DictReader(f)
-                    if r["method"] == "softcas" and r["cell"] == CELLS[0]
-                )
-            self.assertEqual((full["n"], full["mean_percent"]), ("0", ""))
-
-    def test_table_rejects_incomplete_out_of_range_or_silently_omitted_records(self):
-        for fields in [
-            dict(complete=False),
-            dict(method="unknown"),
-            dict(cell="unknown"),
-            dict(seen=70.0),
-            dict(seen=float("inf")),
-            dict(ablation="no_gain"),
-        ]:
-            with self.subTest(fields=fields), tempfile.TemporaryDirectory() as folder:
-                with self.assertRaises(ValueError):
-                    export_tables([{**self.record(), **fields}], folder)
 
 
 class CliRepairTests(unittest.TestCase):
@@ -172,7 +129,7 @@ class NodeJoinRepairTests(unittest.TestCase):
         (root / "all_transfers.json").write_text("[]", encoding="utf-8")
         value = dict(
             node_complete=True,
-            cell=CELLS[0],
+            cell="ControlledFog/YOLOv8n",
             seed=1001,
             method="softcas",
             ablation="none",
@@ -263,7 +220,7 @@ class MatrixRepairTests(unittest.TestCase):
             seeds=[1001],
             clients=["0", "1", "2", "3"],
             primary_detector="YOLOv8n",
-            output_root="not_executed",
+            output_root="runs/test",
             algorithm_config="config.json",
             formal=False,
             serial_selection={

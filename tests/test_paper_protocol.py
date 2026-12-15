@@ -86,7 +86,9 @@ class CurrentProtocolTests(unittest.TestCase):
         self.assertEqual(p["view_counts"], {"BDD": 25, "U": 150, "primary": 420})
         self.assertEqual(p["unique_jobs"], 545)
         self.assertEqual(len({j["id"] for j in p["jobs"]}), 545)
-        self.assertFalse(p["execution_started"])
+        self.assertTrue(
+            all(set(j) == {"id", "recipe", "first_block"} for j in p["jobs"])
+        )
 
     def test_all_sweeps_register_actual_native_jobs(self):
         p = build_matrix(blocks=["F", "R", "alpha", "robustness", "dev", "ablations"])
@@ -101,7 +103,7 @@ class CurrentProtocolTests(unittest.TestCase):
                 "robustness": 600,
             },
         )
-        self.assertTrue(all(j["status"] == "not_executed" for j in p["jobs"]))
+        self.assertTrue(all("status" not in j and "seen" not in j for j in p["jobs"]))
         self.assertEqual(
             {
                 j["recipe"]["stage_epochs"]

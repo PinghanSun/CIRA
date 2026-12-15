@@ -8,19 +8,13 @@ from pathlib import Path
 def main():
     p = argparse.ArgumentParser(prog="cira")
     s = p.add_subparsers(dest="command", required=True)
-    x = s.add_parser("verify-detections")
-    x.add_argument("--evidence", required=True)
-    x.add_argument("--test-record", required=True)
     from .paper_protocol import TEMPLATE_GROUPS
 
-    x = s.add_parser("render", help="Recompute held-out AP and plot verified results")
-    x.add_argument("--spec", required=True)
-    x.add_argument("--output", required=True)
     x = s.add_parser("export", help="Export the protocol or optional templates")
     x.add_argument("--group", choices=TEMPLATE_GROUPS)
     x.add_argument("--output", required=True)
     x = s.add_parser("matrix")
-    group = x.add_mutually_exclusive_group()
+    group = x.add_mutually_exclusive_group(required=True)
     group.add_argument("--blocks", nargs="+")
     group.add_argument("--receiver-study", choices=("pilot", "core", "extended"))
     x.add_argument("--receiver-seeds", nargs="+", type=int)
@@ -66,17 +60,8 @@ def main():
     from .paths import configuration_root
 
     config_root = configuration_root()
-    if a.command == "verify-detections":
-        from .detection_evidence import verify_detections
-
-        r = verify_detections(a.evidence, read(a.test_record))
-    elif a.command == "export":
+    if a.command == "export":
         r = export(a.output, config_root, group=a.group)
-    elif a.command == "render":
-        from .render_results import render
-
-        report = render(read(a.spec), a.output)
-        r = {"groups": len(report["summary"]), "output": a.output}
     elif a.command == "matrix":
         if a.receiver_seeds and not a.receiver_study:
             p.error("--receiver-seeds requires --receiver-study")

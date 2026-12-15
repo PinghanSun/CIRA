@@ -261,7 +261,7 @@ def run_probe(
     size=640,
     seed=1701,
 ):
-    """Actual four-replica native loss/update/decode; NOT a performance experiment."""
+    """Actual four-replica native loss/update/decode."""
     from .postprocess import decode
     from .storage import atomic_write
 
