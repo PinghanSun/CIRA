@@ -603,8 +603,52 @@ def configuration_composition_comparison(
     return _save_result(result, output)
 
 
+def paired_readout(result, branches):
+    """Observed fixed-parent contrasts on the held-out split."""
+    names = ("complete_state", "reset_local_only", "reset_receiving", "cold_local")
+    rows = {row["branch"]: row for row in result["rows"]}
+    if (
+        not result["matched_work_eligible"]
+        or set(rows) != set(names)
+        or len(result["rows"]) != 4
+        or set(branches) != set(names)
+    ):
+        return {"eligible": False, "reason": "incomplete or unmatched branches"}
+    keep, local, receiving, both = (branches[n] for n in names)
+    if not (
+        keep.beta == local.beta
+        and keep.phi == receiving.phi
+        and local.phi == both.phi
+        and receiving.beta == both.beta
+        and all(v == 0 for _, v in receiving.beta)
+        and all((s.z, s.h, s.C) == (keep.z, keep.h, keep.C) for s in branches.values())
+    ):
+        raise ValueError("Parameter intervention changed an uncontrolled field")
+    if local.phi == keep.phi or receiving.beta == keep.beta:
+        return {"eligible": False, "reason": "one or both resets were identities"}
+    ref = rows["complete_state"]
+    if not ref["completed_fit_steps"] or any(
+        row["source_state"] != result["parent"]
+        or row["completed_fit_steps"] != ref["completed_fit_steps"]
+        or not row["optimizer_created"]
+        or row["epoch_seeds"] != ref["epoch_seeds"]
+        for row in rows.values()
+    ):
+        return {"eligible": False, "reason": "parent, optimizer or schedule mismatch"}
+    a, b, c, d = (_finite(rows[n]["T"], "held-out score") for n in names)
+    return {
+        "eligible": True,
+        "metric": result["metric"],
+        "split": "T",
+        "retain_phi_given_beta": a - b,
+        "retain_beta_given_phi": a - c,
+        "retain_both_vs_reset_both": a - d,
+        "interaction": a - b - c + d,
+    }
+
+
 def continuation_comparison(backend, cache, D, V, T, parent, spec, algorithm, output):
-    """Fit three native checkpoint interventions at the same minibatch schedule."""
+    """Fit native checkpoint interventions at the same minibatch schedule."""
     _roles(D, V, T)
     _snapshot(parent, cache, spec, backend)
     epochs = _positive_int(spec["fit_epochs"], "fit_epochs", zero=True)
@@ -631,7 +675,7 @@ def continuation_comparison(backend, cache, D, V, T, parent, spec, algorithm, ou
         "same_epochs_and_minibatches": True,
         "equal_executed_FLOPs_assumed": False,
         "optimizer": "new optimizer in every branch",
-        "historical_difference": "The older feature-module WeightsOnly contrast reset momentum. Native State stores no optimizer buffers; reset_receiving here resets beta, and is a different experiment.",
+        "historical_difference": "Native checkpoints store no optimizer momentum. Each branch starts a fresh optimizer. The receiving intervention resets only the logits.",
     }
     prepared, branches = [], {}
     for name in interventions:
@@ -679,6 +723,7 @@ def continuation_comparison(backend, cache, D, V, T, parent, spec, algorithm, ou
                 "Continuation intervention changed shared structure/settings/membership"
             )
         if row["status"] == "completed":
+            state.save(output / (name + "_fitted.json"))
             try:
                 row["V"] = _score(backend, model, V, ledger, "mechanism_V", True)
             except Exception as exc:
@@ -728,6 +773,8 @@ def continuation_comparison(backend, cache, D, V, T, parent, spec, algorithm, ou
         if all(row["status"] == "completed" for row in result["rows"])
         else "incomplete"
     )
+    if spec.get("include_reset_local_only"):
+        result["paired_readout"] = paired_readout(result, branches)
     result["work"] = {
         "unit": "minibatch optimizer steps",
         "expected_per_branch": expected,
@@ -892,6 +939,7 @@ def run_mechanism_job(spec):
         detector["preprocessing"],
         detector["image_size"],
         config["runtime"],
+        formal=formal,
     )
     if config.get("cost_profile"):
         backend.cost_profile = CostProfile(

@@ -6,8 +6,11 @@ from pathlib import Path
 
 
 def main():
-    p = argparse.ArgumentParser(prog="python -m softcas.paper_cli")
+    p = argparse.ArgumentParser(prog="cira")
     s = p.add_subparsers(dest="command", required=True)
+    x = s.add_parser("verify-detections")
+    x.add_argument("--evidence", required=True)
+    x.add_argument("--test-record", required=True)
     x = s.add_parser("export")
     x.add_argument("--output", required=True)
     x = s.add_parser("matrix")
@@ -57,7 +60,11 @@ def main():
     from .paths import configuration_root
 
     config_root = configuration_root()
-    if a.command == "export":
+    if a.command == "verify-detections":
+        from .detection_evidence import verify_detections
+
+        r = verify_detections(a.evidence, read(a.test_record))
+    elif a.command == "export":
         r = export(a.output, config_root)
     elif a.command == "matrix":
         if a.receiver_seeds and not a.receiver_study:

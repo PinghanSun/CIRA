@@ -3,6 +3,7 @@
 import json
 import math
 from pathlib import Path
+from .actions import NATIVE_PROPOSALS
 from .controller import make_encoder
 from .resources import Cost
 
@@ -84,11 +85,11 @@ def validate_config(d, formal=False):
                 + ", ".join(missing)
             )
         if (
-            d.get("proposal_protocol") != "native_r1000"
+            d.get("proposal_protocol") != NATIVE_PROPOSALS
             or d.get("fitting", {}).get("unit") != "epochs"
         ):
             raise ValueError(
-                "Formal CIRA execution requires explicit native_r1000 epoch semantics"
+                f"Formal CIRA execution requires {NATIVE_PROPOSALS} epoch semantics"
             )
         if d.get("flop_meter") != "scalar_ops_mac2_v1" or not d.get("meter", {}).get(
             "strict"
@@ -148,7 +149,7 @@ def validate_config(d, formal=False):
         or d["archive_capacity"] < 2
     ):
         raise ValueError("Archive must have room for entry and champion")
-    if d.get("proposal_protocol", "legacy") not in ("legacy", "native_r1000"):
+    if d.get("proposal_protocol", "legacy") not in ("legacy", NATIVE_PROPOSALS):
         raise ValueError("Unknown proposal protocol")
     fitting = d.get("fitting")
     if fitting is not None:
@@ -160,9 +161,9 @@ def validate_config(d, formal=False):
             v = fitting.get(name)
             if isinstance(v, bool) or not isinstance(v, int) or v <= 0:
                 raise ValueError("Positive integer epoch limits required")
-        if d.get("proposal_protocol") != "native_r1000":
+        if d.get("proposal_protocol") != NATIVE_PROPOSALS:
             raise ValueError(
-                "Epoch fitting requires bound native_r1000 proposal fidelity"
+                f"Epoch fitting requires the {NATIVE_PROPOSALS} proposal protocol"
             )
         rounds = d.get("round_budget")
         if rounds is not None:
@@ -176,6 +177,9 @@ def validate_config(d, formal=False):
                 raise ValueError(
                     "Round budget and cumulative stage epoch allowance differ"
                 )
+    limit = d.get("retained_checkpoints", 8)
+    if type(limit) is not int or not 1 <= limit <= 8:
+        raise ValueError("Retain between one and eight releases")
     sessions = d.get("report_measurement_sessions", 1)
     if isinstance(sessions, bool) or not isinstance(sessions, int) or sessions < 1:
         raise ValueError("Positive integer reporting measurement sessions required")

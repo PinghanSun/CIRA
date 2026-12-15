@@ -169,12 +169,19 @@ def audit_files(action_files):
                 **audit_actions(actions),
             }
         )
+    n = sum(s["priority_decisions"] for s in stages)
+    changed = sum(s["changed_priority_decisions"] for s in stages)
+    replayed = [s for s in stages if s["priority_decisions"]]
+    complete = all(not s["missing_candidate_pools"] for s in stages)
+    matches = all(s["all_selected_replays_match"] for s in replayed)
     return {
         "schema": "cira.decision_audit.files.v1",
         "stages": stages,
         "actions": sum(s["actions"] for s in stages),
-        "priority_decisions": sum(s["priority_decisions"] for s in stages),
-        "changed_priority_decisions": sum(
-            s["changed_priority_decisions"] for s in stages
-        ),
+        "priority_decisions": n,
+        "changed_priority_decisions": changed,
+        "all_pools_recorded": complete,
+        "all_selected_replays_match": matches if n else None,
+        "changed_fraction": changed / n if n and complete and matches else None,
+        "unit": "observed priority choices across supplied stages",
     }

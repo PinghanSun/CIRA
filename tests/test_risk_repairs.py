@@ -292,7 +292,7 @@ class StrictInterventions(Fixture):
     def test_strict_no_cross_retains_import_and_both_action_families(self):
         self.c["ablation"] = "no_handoff"
         self.c.update(
-            proposal_protocol="native_r1000",
+            proposal_protocol="native_epochs",
             fitting={
                 "unit": "epochs",
                 "stage_epochs": 2,

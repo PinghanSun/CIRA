@@ -1,6 +1,6 @@
 {
   "kind": "receiving",
-  "config": "configs/native_r1000.json",
+  "config": "configs/detector_development.json",
   "formal": false,
   "detector_config": "configs/detector_YOLOv8n.example.json",
   "checkpoint": "BIND/eight_class_frozen_base.pt",
@@ -22,6 +22,6 @@
     "max_onehot_candidates": 729,
     "fit_fields": "phi_beta"
   },
-  "_continuation": "Change kind to continuation and use DEV-locked fit_epochs (e.g. the registered 32). Branches complete_state/reset_receiving/cold_local share z,h,C; reset_receiving resets beta, cold_local resets phi and beta. Every optimizer is new. Same epochs do not imply identical measured cost.",
+  "_continuation": "For the four-way comparison use kind continuation with include_reset_local_only enabled. Keep z, h and C fixed. Reset only local weights, only receiving logits, both or neither. Use a new optimizer in each branch and match the minibatch order.",
   "_matched_work": "For kind=matched_work supply records, policies, pair_fields, tolerance and a new output. Optional expected_pairs locks planned pair identities and retains even completely missing pairs. Flat records require each pair identity, policy, status=completed, work_unit, target_work, actual_work, value. Missing/failed/under-target/over-ceiling rows remain rejected and are never zero-filled."
 }

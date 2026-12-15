@@ -1,24 +1,20 @@
 # CIRA
 
-## Example
+Composition-Informed Receiver Adaptation for continual object detection in decentralized federated learning.
 
-The CPU example uses seeded random tensors. Use Python 3.12 and an empty output directory.
+## Installation
 
-```sh
-python -m pip install -e ".[yolo,plots]"
-python -m softcas.cli suite --clients 2 --stages 2 --output runs/example
-```
-
-## Verification
+Use Python 3.12 from the repository root.
 
 ```sh
-python verify.py --suite runs/example --output runs/check
+python -m pip install -e ".[yolo]"
+cira export --output runs/configs
 ```
 
-[Finite-state archive check](tests/test_archive_model.py) · [Numerical studies](docs/experiments.md) · [Detector runs](docs/workflow.md)
+## Training and evaluation
 
-## Datasets
+1. [Prepare images, annotations and an initial checkpoint](docs/workflow.md#prepare-the-data-and-initialization) for ACDC, Foggy Cityscapes or BDD100K.
+2. [Bind the data and detector settings](docs/workflow.md#select-and-bind-a-configuration), then [run the training job](docs/workflow.md#run-a-bound-job).
+3. [Recompute AP from held-out detections](docs/workflow.md#verify-held-out-detections).
 
-[ACDC](https://acdc.vision.ee.ethz.ch/) · [Cityscapes and Foggy Cityscapes](https://www.cityscapes-dataset.com/downloads/) (ControlledFog) · [BDD100K](https://github.com/bdd100k/bdd100k/blob/master/doc/source/download.rst)
-
-The [detector example](examples/verify_detector_ports.py) reads local images and boxes from a manifest.
+See [release checks and ablations](docs/experiments.md) for the verification procedures. Keep datasets, checkpoints, credentials and per-image detections outside the repository.

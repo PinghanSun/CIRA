@@ -85,6 +85,24 @@ class DecisionAuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit_actions([self.action(attempt=2)])
 
+    def test_pooled_replay_excludes_cold_and_suppresses_invalid_fractions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "stage.jsonl"
+            path.write_text(json.dumps(self.action(decision="cold_type")))
+            self.assertIsNone(audit_files([path])["changed_fraction"])
+            path.write_text(
+                json.dumps(self.action())
+                + "\n"
+                + json.dumps(self.action(attempt=2, decision="cold_type"))
+            )
+            self.assertEqual(audit_files([path])["changed_fraction"], 1)
+            path.write_text(json.dumps(self.action(proposal="a")))
+            self.assertIsNone(audit_files([path])["changed_fraction"])
+            missing = self.action(attempt=2)
+            del missing["candidate_pool"]
+            path.write_text(json.dumps(self.action()) + "\n" + json.dumps(missing))
+            self.assertIsNone(audit_files([path])["changed_fraction"])
+
     def test_copied_stage_file_cannot_be_double_counted(self):
         with tempfile.TemporaryDirectory() as tmp:
             paths = [Path(tmp) / "first.jsonl", Path(tmp) / "copy.jsonl"]

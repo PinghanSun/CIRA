@@ -16,10 +16,12 @@ import torch
 from .backend import Backend, YoloBackend, work
 from .cache import PackageCache, ContactExchange
 from .config import load_config, validate_config, METHODS, ABLATIONS
+from .paths import configuration_root
 from .data import StageData, random_tensor_split, load_detection_stage
 from .engine import initial_state, run_stage, export_stage
 from .evaluation import EvaluationCache
 from .resources import Cost, Ledger, TransferJournal
+from .releases import available_releases, release_window
 from .reporting import export_matrix, write_csv
 from .state import Structure, FitSettings, Package, freeze_tensors, canonical
 
@@ -74,6 +76,7 @@ def demo(config, output, stages=2, clients=2):
     ]
     journal, rows, stage_rows = TransferJournal(), [], []
     offline_ledger = Ledger(Cost(1e30, 1e30, 1e30, 1e30), Cost(), enforce=())
+    histories = [[] for _ in range(clients)]
     orders = []
     import random
 
@@ -119,9 +122,15 @@ def demo(config, output, stages=2, clients=2):
                 exchange,
                 ledger,
                 copy.deepcopy(config),
-                retained=(previous,),
+                retained=available_releases(histories[client], caches[client]),
                 evaluator=evaluators[client],
                 owner=str(client),
+            )
+            histories[client] = release_window(
+                histories[client],
+                result.audit,
+                result.deployed,
+                limit=config.get("retained_checkpoints", 8),
             )
             states[client] = result.deployed
             for p in result.published:
@@ -355,8 +364,8 @@ def main():
             "environment",
         ),
     )
-    parser.add_argument("--config", default=str(ROOT / "configs" / "fixture.json"))
-    parser.add_argument("--output", default=str(ROOT / "artifacts" / "demo"))
+    parser.add_argument("--config", default=str(configuration_root() / "fixture.json"))
+    parser.add_argument("--output", default="runs/demo")
     parser.add_argument("--checkpoint")
     parser.add_argument("--image")
     parser.add_argument("--method", choices=METHODS)

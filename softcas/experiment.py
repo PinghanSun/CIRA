@@ -25,6 +25,7 @@ from .reporting import export_matrix, write_csv
 from .resources import Cost, Ledger
 from .runtime import MemoryGuard
 from .state import Structure, FitSettings, State, canonical, digest
+from .releases import available_releases, release_window, restore_releases
 from .storage import BoundedStore, CheckpointStore, atomic_write
 from .transport import PeerService, PeerServer, LiveExchange, TcpClient
 from .interventions import RuntimeInterventions
@@ -95,6 +96,23 @@ def trajectory_config(job):
     return config, effective_formal(config, job.get("formal", False))
 
 
+def observed_stage_count(rows, clients):
+    """Count complete contiguous stages from per-client evaluation records."""
+    observed = {str(client): set() for client in clients}
+    for row in rows:
+        client = str(row["client"])
+        stage = row["stage"]
+        if client not in observed or type(stage) is not int or stage < 1:
+            raise ValueError("Unexpected evaluation client or stage")
+        observed[client].add(stage)
+    count = max((len(stages) for stages in observed.values()), default=0)
+    if count == 0 or any(
+        stages != set(range(1, count + 1)) for stages in observed.values()
+    ):
+        raise ValueError("Incomplete client stage coverage")
+    return count
+
+
 def execute_trajectory(job, resume=False):
     job = copy.deepcopy(job)
     from .interventions import validate_interventions
@@ -139,7 +157,13 @@ def execute_trajectory(job, resume=False):
     progress = (
         read_json(progress_file)
         if progress_file.exists()
-        else {"job": identity, "completed": [], "states": {}, "status": "new"}
+        else {
+            "job": identity,
+            "completed": [],
+            "states": {},
+            "releases": {},
+            "status": "new",
+        }
     )
     if progress["job"] != identity:
         raise ValueError("Resume job/data/method identity differs")
@@ -158,6 +182,7 @@ def execute_trajectory(job, resume=False):
         detector["preprocessing"],
         detector["image_size"],
         config["runtime"],
+        formal=formal,
     )
     if config.get("cost_profile"):
         backend.cost_profile = CostProfile(
@@ -368,15 +393,16 @@ def execute_trajectory(job, resume=False):
             release.records = DurableRecords(directory / "target_transfers.jsonl")
             backend.release_service = release
             release.ensure_incumbent(backend, states[client], cache, ledger, config)
-            retained = []
-            for state_hash in sorted(stores[client].index):
-                try:
-                    saved = stores[client].load(state_hash)
-                    if all(k in cache for k in saved.C):
-                        interventions.require_state(saved)
-                        retained.append(saved)
-                except (OSError, KeyError):
-                    continue
+            limit = config.get("retained_checkpoints", 8)
+            prior = restore_releases(
+                stores[client],
+                progress["releases"].get(client, []),
+                states[client],
+                limit,
+            )
+            retained = available_releases(prior, cache)
+            for saved in retained:
+                interventions.require_state(saved)
             progress.update(status="active", active=marker)
             atomic_write(progress_file, canonical(progress))
             result = run_stage(
@@ -391,6 +417,11 @@ def execute_trajectory(job, resume=False):
                 evaluator=evaluators[client],
                 owner=client,
             )
+            window = release_window(
+                prior, result.audit, result.deployed, remote=True, limit=limit
+            )
+            stores[client].pin("released", window)
+            progress["releases"][client] = [s.hash for s in window]
             states[client] = result.deployed
             stores[client].pin("deployed", [result.deployed])
             for package in result.published:
@@ -442,6 +473,8 @@ def execute_trajectory(job, resume=False):
                     "test_manifest": split.identity,
                     "metric": "AP50:95",
                     "purpose": config["purpose"],
+                    "target_job_id": report["job_id"],
+                    "detections": report["detections"],
                     "target_executor": report["executor"],
                     "target_runtime": report["runtime"],
                     "first_stage": min(
@@ -616,10 +649,11 @@ def execute_trajectory(job, resume=False):
                 paper_recipe=job["paper_recipe"],
                 role="DEV"
                 if job["paper_recipe"]["phase"] == "development"
-                else "FORMAL",
+                else ("FORMAL" if formal else "DEVELOPMENT"),
                 study_kind="native_detector",
                 selection_metric="final_macro_seen",
-                stages=4,
+                clients=list(clients),
+                stages=observed_stage_count(matrix, clients),
             )
         atomic_write(root / "trajectory.json", canonical(trajectory))
         atomic_write(root / "all_transfers.json", canonical(all_transfers))
@@ -962,6 +996,12 @@ def join_physical_nodes(node_files, output):
         raise FileExistsError(
             "Join output must be new or empty; previous results are preserved"
         )
+    if "paper_job_id" in nodes[0]:
+        count = observed_stage_count(rows, expected)
+        if any(n.get("stages") != count for n in nodes):
+            raise ValueError(
+                "Declared stage count differs from observed evaluation records"
+            )
     endpoints = export_matrix(output, rows, expected)
     final = max(endpoints, key=lambda r: r["stage"])
     complete_F = all(n["computation_accounting_complete"] for n in nodes)

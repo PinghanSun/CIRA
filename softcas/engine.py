@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass, asdict, replace
 from pathlib import Path
 import torch
-from .actions import construct
+from .actions import NATIVE_PROPOSALS, construct
 from .backend import work
 from .controller import Archive, Scored, Ridge, Selector, make_encoder
 from .evaluation import EvaluationCache
@@ -268,6 +268,7 @@ def run_stage(
             incumbent=incumbent.hash,
             client=data.D.client,
             stage=data.D.stage,
+            eligible_releases=[s.hash for s in retained],
         )
     evaluator = evaluator or EvaluationCache()
 
@@ -383,7 +384,7 @@ def run_stage(
                 exchange.refresh()
 
             reusable = []
-            for saved in sorted(retained, key=lambda state: state.hash):
+            for saved in retained:
                 if all(k in cache for k in saved.C):
                     key = evaluator.key(backend, saved, data.V)
                     if key in evaluator.scores:
@@ -418,7 +419,7 @@ def run_stage(
                 replace(a, estimate=a.estimate + feedback_reserve + close_reserve)
                 for a in proposals
             ]
-            if journal and config.get("proposal_protocol") == "native_r1000":
+            if journal and config.get("proposal_protocol") == NATIVE_PROPOSALS:
                 journal.emit(
                     "proposal_randomization",
                     attempt=len(actions),
@@ -491,6 +492,7 @@ def run_stage(
             "attempt": len(actions) + 1,
             "proposal": a.hash,
             "kind": a.kind,
+            "imported_checkpoint": a.imported.hash if a.imported else None,
             "type": a.type,
             "parent": a.parent,
             "parent_utility": parent.utility,
@@ -501,6 +503,7 @@ def run_stage(
             "parent_from_stage_revision": parent.from_stage_revision,
             "inherits_parent": a.kind != "import",
             "cross_family_parent": a.kind != "import"
+            and parent.from_stage_revision
             and parent.family not in ("incumbent", a.family),
             "feature_fields": list(encoder.fields),
             "prediction": mu,

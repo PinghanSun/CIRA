@@ -152,6 +152,7 @@ def run_diagnostic_job(spec):
         interface["preprocessing"],
         interface["image_size"],
         config["runtime"],
+        formal=formal,
     )
     if config.get("cost_profile"):
         backend.cost_profile = CostProfile(

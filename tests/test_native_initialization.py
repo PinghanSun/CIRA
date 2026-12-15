@@ -27,7 +27,11 @@ class NativeInitializationInterfaceTest(unittest.TestCase):
                 rows = []
                 for i in range(n):
                     p = root / f"{name}{i}.png"
-                    Image.fromarray(np.full((64, 64, 3), 80 + i * 20, np.uint8)).save(p)
+                    Image.fromarray(
+                        np.full(
+                            (64, 64, 3), 40 * (1 + "LVU".index(name)) + i * 10, np.uint8
+                        )
+                    ).save(p)
                     import hashlib
 
                     rows.append(
@@ -66,10 +70,26 @@ class NativeInitializationInterfaceTest(unittest.TestCase):
                     },
                 }
             )
+            self.assertIsNone(result["initial_checkpoint_sha256"])
             self.assertEqual(result["actual_optimizer_updates"], 1)
             self.assertEqual(result["U_image_reads"], 2)
             model = YOLO(result["checkpoint"]).model
             self.assertEqual(tuple(model.names.values()), LABELS)
+            self.assertIsNone(getattr(model, "criterion", None))
+            # Exercise an older file carrying a device-specific loss object.
+            from softcas.backend import YoloBackend
+            from softcas.detector_baselines import new_detector
+
+            model.criterion = {"stale_projection": torch.ones(2)}
+            legacy = root / "old_head.pt"
+            torch.save({"model": model}, legacy)
+            backend = YoloBackend(
+                legacy, [4, 6, 9, 15, 18, 21], LABELS, "letterbox", 64
+            )
+            self.assertIsNone(backend.base.criterion)
+            self.assertIsNone(
+                new_detector("YOLOv8n", "cpu", checkpoint=legacy).criterion
+            )
             self.assertTrue((root / "run" / "teacher.pt").is_file())
             from ultralytics.nn.tasks import DetectionModel
 
@@ -99,6 +119,31 @@ class NativeInitializationInterfaceTest(unittest.TestCase):
             )
             self.assertGreater(c1["COCO_transferred_elements"], 0)
             self.assertEqual(c1["U_image_reads"], 0)
+            self.assertEqual(
+                c1["initial_checkpoint_sha256"],
+                hashlib.sha256(source_path.read_bytes()).hexdigest(),
+            )
+            self.assertEqual(
+                c1["checkpoint_sha256"],
+                hashlib.sha256(Path(c1["checkpoint"]).read_bytes()).hexdigest(),
+            )
+            self.assertNotEqual(
+                c1["initial_checkpoint_sha256"], c1["checkpoint_sha256"]
+            )
+
+    def test_split_leakage_with_renamed_scene(self):
+        from softcas.initialization import check_preparation_splits
+
+        for field in ("base_id", "allocation_group", "image_sha256", "scene_id"):
+            a = dict(
+                base_id="a", scene_id="x", allocation_group="g1", image_sha256="first"
+            )
+            b = dict(
+                base_id="b", scene_id="y", allocation_group="g2", image_sha256="second"
+            )
+            b[field] = a[field]
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                check_preparation_splits({"records": [a]}, {"records": [b]})
 
 
 if __name__ == "__main__":

@@ -1,0 +1,20 @@
+{
+  "extends": "detector_development.json",
+  "fitting": {
+    "unit": "epochs",
+    "stage_epochs": 500,
+    "local_epochs": 32,
+    "receiving_epochs": 16
+  },
+  "round_budget": {
+    "per_client": 1000,
+    "stages": 4,
+    "epochs_per_round": 2
+  },
+  "attempts": 64,
+  "budgets": {
+    "search": {
+      "E": 65
+    }
+  }
+}

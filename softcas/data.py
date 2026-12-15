@@ -276,7 +276,9 @@ def detection_record_batch(
     ratio = min(image_size / width, image_size / height)
     nw, nh = round(width * ratio), round(height * ratio)
     left, top = (image_size - nw) // 2, (image_size - nh) // 2
-    pixels = np.asarray(image).astype(np.float32) / np.float32(255)
+    pixels = np.array(image, dtype=np.float32)
+    pixels /= np.float32(255)
+    image.close()
     transformed_boxes = record["boxes"]
     if view != "original":
         from .augmentation import apply_view
@@ -296,7 +298,7 @@ def detection_record_batch(
         pixels = np.clip(
             pixels + rng.normal(0, noise_sigma, pixels.shape).astype(np.float32), 0, 1
         )
-    tensor = torch.from_numpy(pixels.copy()).permute(2, 0, 1)[None]
+    tensor = torch.from_numpy(np.ascontiguousarray(pixels)).permute(2, 0, 1)[None]
     resized = torch.nn.functional.interpolate(
         tensor, size=(nh, nw), mode="bilinear", align_corners=False
     )

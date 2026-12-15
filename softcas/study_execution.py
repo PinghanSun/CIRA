@@ -11,6 +11,8 @@ from .config import load_config, merge_dict
 from .state import canonical, digest
 from .study import INTERNAL, GRID, SERIAL_RULES, summarize_completed
 
+NATIVE_DEV_SCOPE = "native_detector_selection"
+
 CONDITION_FIELDS = ("alpha", "data_fraction", "order", "contacts", "donors")
 
 
@@ -144,7 +146,7 @@ def _development(study, spec, inputs):
         raise ValueError(
             "Formal DEV selection requires actual bound development records"
         )
-    if spec.get("formal", True) and lock.get("evidence_scope") != "native_paper_r1000":
+    if spec.get("formal", True) and lock.get("evidence_scope") != NATIVE_DEV_SCOPE:
         raise ValueError(
             "Software fixture DEV locks cannot enable native formal execution"
         )

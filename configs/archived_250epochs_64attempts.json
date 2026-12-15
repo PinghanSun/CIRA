@@ -1,0 +1,11 @@
+{
+  "extends": "archived_500epochs_64attempts.json",
+  "fitting": {
+    "stage_epochs": 250
+  },
+  "round_budget": {
+    "per_client": 500,
+    "stages": 4,
+    "epochs_per_round": 2
+  }
+}

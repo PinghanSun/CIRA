@@ -231,15 +231,6 @@ def settings():
                 "weak_donor",
             ],
         },
-        "legacy_numerical": {
-            "reference": "R1000",
-            "main_controller": "Q2",
-            "lambda": 10.0,
-            "native_local_block_epochs": 32,
-            "native_logit_block_epochs": 16,
-            "feature_model_is_separate": True,
-            "existing_interpolated_alpha": [0.5, 0.7],
-        },
     }
 
 
@@ -480,7 +471,7 @@ def native_config(
         raise ValueError("Use the registered native DEV grid")
     if method not in INTERNAL:
         raise ValueError("External methods use their independent baseline runner")
-    p = _read_config(Path(config_root) / "native_r1000.json")
+    p = _read_config(Path(config_root) / "detector_development.json")
     p.update(
         seed=seed,
         method=method,
@@ -517,14 +508,15 @@ def export(directory, config_root):
 
     def save(name, value):
         (root / name).write_text(
-            json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False),
+            json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
             encoding="utf-8",
+            newline="\n",
         )
 
     save("protocol.json", settings())
     save("matrix.json", build_matrix())
     for e, k in itertools.product((50, 100, 200), (8, 16, 32)):
-        save(f"native_E{e}_M{k}.json", native_config(config_root, e, k))
+        save(f"detector_{e}epochs_{k}attempts.json", native_config(config_root, e, k))
     for d, v in DETECTORS.items():
         save(
             d + ".json",
@@ -573,16 +565,38 @@ def export(directory, config_root):
             },
         )
     for name, kind, extra in [
-        ("E3", "configuration_composition", {}),
-        ("E4", "receiving", {"include_frozen_parent_logits": True}),
-        ("E5", "continuation", {"include_reset_local_only": True}),
+        ("E3_configuration_composition", "configuration_composition", {}),
+        ("E4_receiving_weights", "receiving", {"include_frozen_parent_logits": True}),
+        (
+            "E5_parameter_inheritance",
+            "continuation",
+            {"include_reset_local_only": True},
+        ),
     ]:
         template = json.loads(
             (Path(config_root) / "mechanism.example.json").read_text(encoding="utf-8")
         )
         template["kind"] = kind
         template["diagnostic"].update(extra)
-        save(name + "_native_snapshot.example.json", template)
+        if kind == "continuation":
+            template["diagnostic"]["fit_epochs"] = 8
+            template["output"] = "BIND/new_continuation_output"
+        if kind == "configuration_composition":
+            template["output"] = "BIND/new_composition_output"
+            diagnostic = template["diagnostic"]
+            diagnostic.update(
+                fit_fields="phi",
+                total_peer_mass=0.5,
+                configurations=[
+                    dict(
+                        mask=[1, 0, 0, 0, 0, 0], ratio=0.125, lr=0.001, residual=0.001
+                    ),
+                    dict(
+                        mask=[0, 1, 0, 0, 0, 0], ratio=0.125, lr=0.001, residual=0.001
+                    ),
+                ],
+            )
+        save(name + ".example.json", template)
     save(
         "registry.example.json",
         {

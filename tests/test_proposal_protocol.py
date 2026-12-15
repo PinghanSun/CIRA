@@ -1,4 +1,4 @@
-"""Regression tests for proposal admission and explicit native R1000 rules."""
+"""Regression tests for proposal admission and explicit native epoch rules."""
 
 import copy
 import hashlib
@@ -40,7 +40,7 @@ class ProposalProtocolTests(unittest.TestCase):
         self.exchange = ContactExchange("client0", self.cache, self.ledger)
 
     def native(self):
-        self.config["proposal_protocol"] = "native_r1000"
+        self.config["proposal_protocol"] = "native_epochs"
         self.config["randomization"] = dict(
             dataset="ControlledFog", detector="test_detector", client="client0", stage=2
         )
@@ -380,7 +380,7 @@ class ProposalProtocolTests(unittest.TestCase):
         archive = self.archive(parent)
         archive.insert(Scored(self.state, 0.5, 0, "configuration"))
         encoder = FeatureEncoder(**self.config["features"])
-        selector = Selector(TYPES, TYPES, 0, 0.001, proposal_protocol="native_r1000")
+        selector = Selector(TYPES, TYPES, 0, 0.001, proposal_protocol="native_epochs")
         ridge = Ridge(len(encoder.fields), 1)
         remove = Proposal(parent.hash, "remove", 1, Cost(E=1), remove=package.hash)
         decision, reason = selector.choose(

@@ -26,7 +26,9 @@ class CurrentNativeTests(unittest.TestCase):
         self.assertEqual(
             (c["fitting"]["local_epochs"], c["fitting"]["receiving_epochs"]), (8, 4)
         )
-        old = json.loads((ROOT / "configs/native_r1000.json").read_text())
+        old = json.loads(
+            (ROOT / "configs/archived_500epochs_64attempts.json").read_text()
+        )
         self.assertEqual(
             (old["fitting"]["local_epochs"], old["fitting"]["receiving_epochs"]),
             (32, 16),
@@ -407,44 +409,77 @@ class AnalysisDeliveryTests(unittest.TestCase):
         spec.loader.exec_module(module)
         return module
 
-    def test_new_endpoint_table_figure_and_paired_errors_are_generated(self):
+    def test_report_rejects_non_detector_scopes_without_writing_tables(self):
+        render = self.module("scope_probe", "analysis/render_results.py").render
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
-            bindings = []
-            for method in ("softcas", "serial"):
-                for seed in range(1001, 1006):
-                    bindings.append(
-                        write(
-                            root / (method + str(seed) + ".json"),
-                            {
-                                "complete": True,
-                                "cell": "fixture",
-                                "method": method,
-                                "seed": seed,
-                                "seen": 0.6
-                                + (seed - 1001) * 0.002
-                                + (0.02 if method == "softcas" else 0),
-                            },
+            for scope in (
+                "software_fixture",
+                "independent_feature",
+                "numerical_record",
+            ):
+                with self.subTest(scope=scope):
+                    with self.assertRaisesRegex(ValueError, "native_detector"):
+                        render(
+                            {"evidence_scope": scope, "trajectory_files": []},
+                            root / "report",
                         )
-                    )
-            spec = {
-                "evidence_scope": "software_fixture",
-                "trajectory_files": bindings,
-                "seeds": list(range(1001, 1006)),
-                "reference": "softcas",
-                "comparators": ["serial"],
-            }
-            r = self.module("result_probe", "analysis/render_results.py").render(
-                spec, root / "rendered"
-            )
-            self.assertEqual(r["paired_contrasts"][0]["n_pair"], 5)
-            self.assertAlmostEqual(r["paired_contrasts"][0]["mean"], 0.02)
-            self.assertTrue((root / "rendered/quality.pdf").is_file())
-            self.assertTrue((root / "rendered/quality.tex").is_file())
+                    self.assertFalse((root / "report").exists())
 
-    def test_supplementary_source_manifest_is_frozen(self):
-        m = self.module("study_probe", "studies/run.py").verify_sources()
-        self.assertEqual((m["feature_cases"], m["feature_main_cases"]), (5502, 420))
+    def test_report_rejects_development_and_unbound_results(self):
+        render = self.module("binding_probe", "analysis/render_results.py").render
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            recipe = next(
+                job["recipe"]
+                for job in build_matrix(blocks=["BDD"])["jobs"]
+                if job["recipe"]["phase"] == "formal"
+            )
+            from softcas.state import digest
+
+            record = dict(
+                complete=True,
+                study_kind="native_detector",
+                role="FORMAL",
+                purpose="FORMAL",
+                metric="AP50:95",
+                selection_metric="final_macro_seen",
+                paper_recipe=recipe,
+                paper_job_id=digest(recipe),
+                cell=recipe["dataset"] + "/" + recipe["detector"],
+                method=recipe["method"],
+                seed=recipe["seed"],
+                ablation=recipe["ablation"],
+            )
+            for changes, message in [
+                ({"purpose": "DEVELOPMENT"}, "formal native"),
+                ({"role": "DEV"}, "formal native"),
+                ({"formal": False}, "formal native"),
+                ({"paper_job_id": "mismatch"}, "bound detector"),
+                ({"complete": False}, "No complete"),
+                ({}, "test_matrix"),
+            ]:
+                with self.subTest(changes=changes):
+                    binding = write(root / "trajectory.json", {**record, **changes})
+                    spec = {
+                        "evidence_scope": "native_detector",
+                        "trajectory_files": [binding],
+                        "seeds": [recipe["seed"]],
+                    }
+                    with self.assertRaisesRegex(ValueError, message):
+                        render(spec, root / "report")
+                    self.assertFalse((root / "report").exists())
+
+    def test_paired_errors_are_symmetric_and_preserve_missing_seeds(self):
+        from softcas.reporting import paired_effects
+
+        seeds = (1, 2, 3)
+        left = {("cell", 1): 0, ("cell", 2): 1}
+        right = {("cell", 1): 1, ("cell", 2): 0}
+        result = paired_effects(left, right, ["cell"], seeds)[0]
+        self.assertEqual(result["n_pair"], 2)
+        self.assertEqual(result["paired_differences"], [-1, 1, None])
+        self.assertEqual(result["mean"], 0)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 include README.md THIRD_PARTY_NOTICES.md
-recursive-include configs *.json
 include docs/workflow.md docs/experiments.md
-include analysis/recompute.py analysis/plot_continuation.py
-recursive-exclude configs *.private.json
-global-exclude *.py[cod]
+include analysis/render_results.py verify.py
+include tests/coco_reference/LICENSE.txt tests/coco_reference/cocoeval.py
+include tests/coco_reference/SOURCE.json tests/protocol_sha256.json
+global-exclude *.py[cod] *.private.json

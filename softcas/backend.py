@@ -273,6 +273,8 @@ class YoloBackend(Backend):
         preprocessing,
         image_size=64,
         runtime=None,
+        *,
+        formal=False,
     ):
         import ultralytics
         from ultralytics import YOLO
@@ -297,6 +299,8 @@ class YoloBackend(Backend):
         )
         self.device = self.runtime.activate()
         self.base = YOLO(str(checkpoint)).model.float().cpu().eval()
+        # Older prepared checkpoints may carry a criterion from a different device.
+        self.base.criterion = None
         self.base.requires_grad_(False)
         self.base.args = get_cfg()
         if tuple(self.base.names.values()) != tuple(labels):
@@ -305,6 +309,10 @@ class YoloBackend(Backend):
             )
         self.label_count = len(self.base.names)
         self.end2end = getattr(self.base, "end2end", False)
+        if formal:
+            from .postprocess import check_frozen_classes
+
+            check_frozen_classes(self.base.model[-1], labels, self.end2end)
         self.port_modules = tuple(f"model.{i}" for i in port_indices)
         if len(set(port_indices)) != 6:
             raise ValueError("Six distinct declared YOLO feature ports required")
@@ -379,8 +387,10 @@ class YoloBackend(Backend):
         return [p.detach().float().cpu() for p in output] if return_cpu else output
 
     def score(self, model, split):
+        return self.detection_report(model, split)[0]["AP50_95"]
+
+    def detection_report(self, model, split):
         from .coco_evaluation import coco_bbox_report, batch_targets
-        from ultralytics.utils.ops import xywh2xyxy
 
         predictions, targets = [], []
         model.eval()
@@ -393,7 +403,7 @@ class YoloBackend(Backend):
         report = coco_bbox_report(predictions, targets, self.specs[0].labels)
         if report["AP50_95"] is None:
             raise ValueError("AP unavailable: no positive nonignored ground truth")
-        return report["AP50_95"]
+        return report, predictions, targets
 
     def qualify(self, model, example, repeats=100):
         from .device import qualify_local

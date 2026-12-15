@@ -49,6 +49,24 @@ class PaperMechanismTests(unittest.TestCase):
             self.assertEqual(r["status"], "completed")
             self.assertEqual(len(r["rows"]), 4)
             self.assertTrue(r["matched_work_eligible"])
+            self.assertTrue(r["paired_readout"]["eligible"])
+            scores = {row["branch"]: row["T"] for row in r["rows"]}
+            self.assertAlmostEqual(
+                r["paired_readout"]["interaction"],
+                scores["complete_state"]
+                - scores["reset_local_only"]
+                - scores["reset_receiving"]
+                + scores["cold_local"],
+            )
+            from softcas.mechanism import paired_readout
+            from softcas.state import State
+
+            states = {k: State.load(Path(t) / (k + "_initial.json")) for k in scores}
+            r["rows"][0]["epoch_seeds"] = []
+            self.assertFalse(paired_readout(r, states)["eligible"])
+            states["reset_receiving"] = states["complete_state"]
+            with self.assertRaises(ValueError):
+                paired_readout(r, states)
 
     def test_frozen_parent_logit_control_is_a_real_extra_readout(self):
         f = fixture.MechanismTests()

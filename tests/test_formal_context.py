@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class FormalContextTests(unittest.TestCase):
     def formal_config(self):
-        value = load_config(ROOT / "configs/native_r1000.json")
+        value = load_config(ROOT / "configs/native_epochs.json")
         value.update(
             purpose="FORMAL",
             confirmed={key: True for key in PENDING},
