@@ -27,8 +27,42 @@ cira = "softcas.paper_cli:main"
 cira-runtime = "softcas.production:main"
 cira-check = "softcas.cli:main"
 
-[tool.setuptools.packages.find]
-include = ["softcas*"]
+[tool.setuptools]
+packages = ["softcas", "softcas.baselines", "softcas._configs"]
+include-package-data = false
+
+[tool.setuptools.package-dir]
+"softcas._configs" = "configs"
+
+[tool.setuptools.package-data]
+"softcas._configs" = [
+    "archived_150epochs_64attempts.json",
+    "archived_250epochs_64attempts.json",
+    "archived_500epochs_64attempts.json",
+    "archived_500epochs_64attempts_context_v2.development.json",
+    "contacts.example.json",
+    "detector.example.json",
+    "detector_YOLO11n.example.json",
+    "detector_YOLO26n.example.json",
+    "detector_YOLOv8n.example.json",
+    "detector_baseline.example.json",
+    "detector_baselines/DA-DPFL.example.json",
+    "detector_baselines/DCFCL.example.json",
+    "detector_baselines/DPFL.example.json",
+    "detector_baselines/DSpodFL.example.json",
+    "detector_baselines/DeModCL.example.json",
+    "detector_baselines/PerFedSDE-NAS.example.json",
+    "detector_baselines/dFLMoE.example.json",
+    "detector_baselines/pFedDIL.example.json",
+    "detector_development.json",
+    "extended_1000epochs_48attempts.development.json",
+    "fixture.json",
+    "jetson_orin.json",
+    "jetson_updates.json",
+    "mechanism.example.json",
+    "native_epochs.json",
+    "windows_5080.json",
+]
 
 [tool.ruff]
 line-length = 88

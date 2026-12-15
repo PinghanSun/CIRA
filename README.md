@@ -1,55 +1,38 @@
 # CIRA
 
-Composition-Informed Receiver Adaptation for continual object detection in decentralized federated learning.
+**Composition-Informed Receiver Adaptation** for continual object detection in decentralized federated learning.
 
-A receiver can change its local adapter configuration or the peer adapters it uses. Both operations start from evaluated states in a shared archive. The controller allocates fitting and evaluation resources, then sends one selected state to a separate release audit.
+Each receiver chooses which local adapters to train and which peer adapters to use. Both searches draw from a shared archive of evaluated states. A separate audit decides whether the selected state replaces the deployed detector.
 
-## Detector experiments
+[Detector workflow](docs/workflow.md) · [Verification and ablations](docs/experiments.md) · [Default configuration](configs/detector_development.json)
 
-Install the package from this checkout with Python 3.12.
+## Start here
 
-```sh
-python -m pip install -e ".[yolo,plots]"
-cira --help
-cira-runtime --help
-```
-
-Use `cira` for data preparation, training plans, execution and independent evaluation checks. Use `cira-runtime` for device jobs and interventions. The existing Python imports and saved method identifiers remain compatible.
-
-## Choose a workflow
-
-| Goal | Start here | Output |
-| --- | --- | --- |
-| Check the software on CPU | [Quick check](#quick-check) | Test records from seeded random tensors |
-| Plan and run detectors | [Detector workflow](docs/workflow.md) | Job plans, followed by detector records when bound jobs run |
-| Verify release and search decisions | [Verification](docs/experiments.md) | Invariant checks, decision replays and matched detector comparisons |
-
-Only completed detector jobs with held-out predictions support detection accuracy claims. Device measurements require logs from the device.
-
-## Quick check
-
-Use Python 3.12 and fresh output directories.
+Use Python 3.12 from the repository root.
 
 ```sh
-cira-check suite --clients 2 --stages 2 --output runs/example
-python verify.py --suite runs/example --output runs/check
-```
-
-After a detector job, [verify the saved predictions](docs/workflow.md#verify-held-out-detections) with `cira verify-detections`.
-
-The [archive tests](tests/test_archive_model.py) check state retention. The [detector example](examples/verify_detector_ports.py) reads local images and boxes from a manifest.
-
-## Detector configuration
-
-The [default development template](configs/detector_development.json) allows 100 fitting epochs across candidates and 16 attempts per client and stage. Configuration and membership updates use blocks of up to 8 and 4 epochs. Use the [detector workflow](docs/workflow.md) to bind data, checkpoints, contact traces and resource limits.
-
-```sh
+python -m pip install -e ".[yolo]"
+python -m softcas.verify_releases
 cira export --output runs/configs
-cira matrix --receiver-study pilot --output runs/receiver/pilot.json
 ```
 
-These commands export templates and a development plan. Training starts only when a bound job runs.
+The first check verifies the rule for retaining up to eight successful releases per receiver. The export writes the experiment plan, detector settings and configuration templates to a fresh local directory. Neither command trains a detector.
 
-## Datasets
+## Run a detector
 
-[ACDC](https://acdc.vision.ee.ethz.ch/) · [Cityscapes and Foggy Cityscapes](https://www.cityscapes-dataset.com/downloads/) (ControlledFog) · [BDD100K](https://github.com/bdd100k/bdd100k/blob/master/doc/source/download.rst)
+1. Obtain the images and annotations from [Cityscapes and Foggy Cityscapes](https://www.cityscapes-dataset.com/downloads/), [ACDC](https://acdc.vision.ee.ethz.ch/) or [BDD100K](https://github.com/bdd100k/bdd100k/blob/master/doc/source/download.rst).
+2. Follow the [data and initialization steps](docs/workflow.md#prepare-the-data-and-initialization) to register disjoint splits and prepare an eight-class checkpoint. Templates cover YOLOv8n, YOLO11n and YOLO26n.
+3. [Bind and run a job](docs/workflow.md#select-and-bind-a-configuration) with the checkpoint, data, contacts and device limits. [Verify the saved predictions](docs/workflow.md#verify-held-out-detections) against the evaluation record.
+
+Keep datasets, checkpoints, private configuration files, logs and per-image predictions outside version control. The repository ships source and reproducible experiment definitions. Detection accuracy requires a completed run with held-out predictions.
+
+## Explore the implementation
+
+| Question | Start with |
+| --- | --- |
+| How are candidates ranked and trained? | [Controller](softcas/controller.py) and [stage execution](softcas/engine.py) |
+| Which checkpoints can be reused? | [Release rules](softcas/releases.py) and [tests](tests/test_release_window.py) |
+| How are the contributions measured? | [Decision replay](softcas/decision_audit.py) and [fixed-parent comparisons](softcas/mechanism.py) |
+| How are AP scores checked? | [Detection records](softcas/detection_evidence.py) and [COCO reference tests](tests/test_coco_reference.py) |
+
+See the [configuration guide](docs/workflow.md#configuration-guide) for optional examples and [third-party notices](THIRD_PARTY_NOTICES.md) for dependencies.

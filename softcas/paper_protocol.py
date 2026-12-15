@@ -508,8 +508,9 @@ def export(directory, config_root):
 
     def save(name, value):
         (root / name).write_text(
-            json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False),
+            json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
             encoding="utf-8",
+            newline="\n",
         )
 
     save("protocol.json", settings())

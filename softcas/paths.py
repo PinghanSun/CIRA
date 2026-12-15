@@ -5,7 +5,7 @@ from pathlib import Path
 
 def configuration_root():
     package = Path(__file__).resolve().parent
-    for path in (package.parent / "configs", package / "_configs"):
-        if path.is_dir():
+    for path in (package / "_configs", package.parent / "configs"):
+        if (path / "detector_development.json").is_file():
             return path
     raise FileNotFoundError("Configuration templates are unavailable")

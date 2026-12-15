@@ -16,6 +16,7 @@ import torch
 from .backend import Backend, YoloBackend, work
 from .cache import PackageCache, ContactExchange
 from .config import load_config, validate_config, METHODS, ABLATIONS
+from .paths import configuration_root
 from .data import StageData, random_tensor_split, load_detection_stage
 from .engine import initial_state, run_stage, export_stage
 from .evaluation import EvaluationCache
@@ -363,8 +364,8 @@ def main():
             "environment",
         ),
     )
-    parser.add_argument("--config", default=str(ROOT / "configs" / "fixture.json"))
-    parser.add_argument("--output", default=str(ROOT / "artifacts" / "demo"))
+    parser.add_argument("--config", default=str(configuration_root() / "fixture.json"))
+    parser.add_argument("--output", default="runs/demo")
     parser.add_argument("--checkpoint")
     parser.add_argument("--image")
     parser.add_argument("--method", choices=METHODS)

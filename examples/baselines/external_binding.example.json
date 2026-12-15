@@ -1,7 +1,7 @@
 {
   "method": "DPFL",
   "formal": true,
-  "repository_url": "data/DPFL",
+  "repository_url": "BIND_VERIFIED_HTTPS_REPOSITORY_URL",
   "qualification": "BIND_DETECTOR_QUALIFICATION_REPORT.json",
   "runner": {
     "argv": [

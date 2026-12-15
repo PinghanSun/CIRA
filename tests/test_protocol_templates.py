@@ -1,13 +1,13 @@
 """Regression checks for detector templates and protocol exports."""
 
+import hashlib
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
-import tempfile
 from softcas.config import load_config
-from softcas.paper_protocol import export
-from softcas.paper_protocol import build_matrix, native_config, settings
+from softcas.paper_protocol import build_matrix, export, native_config, settings
 
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
@@ -38,28 +38,54 @@ class DetectorTemplateTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             export(tmp, CONFIGS)
-            for path in (CONFIGS / "paper").glob("E[345]_*.example.json"):
-                self.assertEqual(
-                    json.loads(path.read_bytes()),
-                    json.loads((Path(tmp) / path.name).read_bytes()),
-                )
+            root = Path(tmp)
+            expected = {
+                "E3_configuration_composition": "configuration_composition",
+                "E4_receiving_weights": "receiving",
+                "E5_parameter_inheritance": "continuation",
+            }
+            for name, kind in expected.items():
+                spec = json.loads((root / f"{name}.example.json").read_bytes())
+                self.assertEqual(spec["kind"], kind)
+                for field in ("config", "detector_config"):
+                    self.assertTrue((CONFIGS.parent / spec[field]).is_file())
             e3 = json.loads(
-                (Path(tmp) / "E3_configuration_composition.example.json").read_bytes()
+                (root / "E3_configuration_composition.example.json").read_bytes()
             )["diagnostic"]
             self.assertEqual(len(e3["configurations"]), 2)
             self.assertTrue(0 < e3["total_peer_mass"] < 1)
 
-    def test_checked_in_templates_match_the_generator(self):
-        paper = CONFIGS / "paper"
-        self.assertEqual(json.loads((paper / "protocol.json").read_bytes()), settings())
-        self.assertEqual(
-            json.loads((paper / "matrix.json").read_bytes()), build_matrix()
+    def test_release_export_digests(self):
+        expected = json.loads(
+            Path(__file__).with_name("protocol_sha256.json").read_bytes()
         )
-        for epochs in (50, 100, 200):
-            for attempts in (8, 16, 32):
-                with self.subTest(epochs=epochs, attempts=attempts):
-                    path = paper / f"detector_{epochs}epochs_{attempts}attempts.json"
-                    self.assertEqual(
-                        json.loads(path.read_bytes()),
-                        native_config(CONFIGS, epochs, attempts),
-                    )
+        with tempfile.TemporaryDirectory() as tmp:
+            export(tmp, CONFIGS)
+            self.assertEqual(
+                {
+                    f.name: hashlib.sha256(f.read_bytes()).hexdigest()
+                    for f in Path(tmp).iterdir()
+                },
+                expected,
+            )
+
+    def test_local_export_covers_protocol_and_budget_grid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            export(tmp, CONFIGS)
+            paper = Path(tmp)
+            self.assertEqual(
+                json.loads((paper / "protocol.json").read_bytes()), settings()
+            )
+            self.assertEqual(
+                json.loads((paper / "matrix.json").read_bytes()), build_matrix()
+            )
+            for epochs in (50, 100, 200):
+                for attempts in (8, 16, 32):
+                    with self.subTest(epochs=epochs, attempts=attempts):
+                        path = (
+                            paper / f"detector_{epochs}epochs_{attempts}attempts.json"
+                        )
+                        self.assertEqual(
+                            json.loads(path.read_bytes()),
+                            native_config(CONFIGS, epochs, attempts),
+                        )

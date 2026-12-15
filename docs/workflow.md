@@ -1,46 +1,52 @@
 # Detector workflow
 
-## Select a budget
+## Configuration guide
 
-The proposal protocol `native_epochs` specifies how fitted candidates consume optimizer steps. The budget is a separate setting.
+Install from the repository root and export a fresh set of templates. If you already ran these commands in the [quick start](../README.md#start-here), reuse that directory.
 
-| Template | Epochs per client per stage | Attempt cap | Local / membership block caps |
+```sh
+python -m pip install -e ".[yolo]"
+cira export --output runs/configs
+```
+
+The export contains 26 files. `protocol.json` records the class order, stages and evaluation rules. `matrix.json` lists planned jobs. The [export checksums](../tests/protocol_sha256.json) pin the file contents. The same files were previously checked in under `configs/paper/`. To use a new export, supply an empty directory and keep the old directory with the runs that used it.
+
+### Training budgets
+
+The default allows 100 fitting epochs across candidates and 16 attempts per client and stage. The block caps regulate the local configuration and peer membership updates.
+
+| Template | Epochs per stage | Attempt cap | Local / membership block caps |
 | --- | ---: | ---: | ---: |
-| [Default development](../configs/detector_development.json) | 100 | 16 | 8 / 4 |
-| [Development grid](../configs/paper/) | 50, 100, 200 | 8, 16, 32 | 8 / 4 |
-| [Archived budget 300](../configs/archived_150epochs_64attempts.json), [500](../configs/archived_250epochs_64attempts.json), [1000](../configs/archived_500epochs_64attempts.json) | 150, 250, 500 | 64 | 32 / 16 |
+| [Default](../configs/detector_development.json) | 100 | 16 | 8 / 4 |
+| Exported `detector_<epochs>epochs_<attempts>attempts.json` | 50, 100, 200 | 8, 16, 32 | 8 / 4 |
+| Archived budgets [300](../configs/archived_150epochs_64attempts.json), [500](../configs/archived_250epochs_64attempts.json), [1000](../configs/archived_500epochs_64attempts.json) | 150, 250, 500 | 64 | 32 / 16 |
 | [Extended development](../configs/extended_1000epochs_48attempts.development.json) | 1000 | 48 | 32 / 16 |
 
-Only the last two rows use a cumulative budget across four stages. Each budget unit permits two fitting epochs. Communication events are counted separately. The archived matrix and context examples retain their original budget.
+The last two rows use cumulative budgets across four stages. Each unit allows two fitting epochs. The older `native_epochs.json` path still resolves to the default development settings. Keep the original method identifiers and retain existing locks with their corresponding jobs.
 
-### Configuration names
+### Optional examples
 
-The default detector template is `detector_development.json`. The older `native_epochs.json` path still resolves to the same settings. Files such as `detector_100epochs_16attempts.json` name the two budget limits. The E3, E4 and E5 examples describe configuration and composition, receiving weights, and parameter inheritance. Internal method identifiers are unchanged so that existing job identities remain stable.
+The repository groups optional configuration examples by task. For older paths, find the same filename in the relevant directory below. Resolve paths beginning with `configs/` from the checkout root. Use a copy under `runs/` when filling in private values.
 
-### Updating a local configuration
-
-- Start from the new template and reapply local asset paths and calibrated limits. For a four-stage budget of 300, 500 or 1000 units, select the archived template with 150, 250 or 500 epochs per stage, respectively. The 2000-unit extension uses 1000 epochs per stage and 48 attempts.
-- Use `native_epochs` for `proposal_protocol` and `native_detector_selection` for the native development selection scope. Keep software fixture locks separate.
-- Rebuild job matrices and development locks from their inputs. The protocol digest changed. Preserve original plans and locks alongside completed runs for reproducibility.
-- The example binding inventory uses `budget_<epochs>epochs_64attempts.json` paths. Set the paths in your private copy to the actual local asset names.
+| Task | Templates |
+| --- | --- |
+| Convert, partition or relocate local data | [Data preparation](../examples/data/) |
+| Calibrate a device or configure a node | [Devices](../examples/devices/) |
+| Bind a study or audit decisions | [Studies](../examples/studies/) |
+| Bind an external implementation | [Baseline setup](../examples/baselines/) |
+| Inspect the detector baseline settings | [Detector baselines](../configs/detector_baselines/) |
 
 ## Prepare the data and initialization
 
-```bash
-python -m pip install -e ".[yolo]"
-cira export --output runs/configs
-cira matrix --blocks primary BDD --output runs/matrix.json
-```
+Use the class order in `runs/configs/protocol.json`. Select the relevant data preparation commands below. Each command expects a filled-in local copy of its template.
 
-Fill the paths in local `*.private.json` copies. Use the [protocol class order](../configs/paper/protocol.json).
-
-| Task | Template | Command |
+| Task | Template in `runs/configs/` | Command |
 | --- | --- | --- |
-| Import a stage allocation | [Allocation](../configs/paper/allocation_import.example.json) | `cira import-allocation --spec runs/allocation.private.json` |
-| Create an image registry | [Registry](../configs/paper/registry.example.json) | `cira registry --spec runs/registry.private.json` |
-| Convert BDD100K annotations | [BDD100K conversion](../configs/paper/BDD100K_conversion.example.json) | `cira convert-bdd --spec runs/bdd.private.json` |
-| Build the single-exposure allocation | [Exposure](../configs/paper/single_exposure.example.json) | `cira single-exposure --spec runs/exposure.private.json` |
-| Prepare a base detector | [C0](../configs/paper/C0_initialization.example.json), [C1](../configs/paper/C1_initialization.example.json), [C2](../configs/paper/C2_initialization.example.json) | `cira initialize --spec runs/initialization.private.json` |
+| Import a stage allocation | `allocation_import.example.json` | `cira import-allocation --spec runs/allocation.private.json` |
+| Create an image registry | `registry.example.json` | `cira registry --spec runs/registry.private.json` |
+| Convert BDD100K annotations | `BDD100K_conversion.example.json` | `cira convert-bdd --spec runs/bdd.private.json` |
+| Build the single-exposure allocation | `single_exposure.example.json` | `cira single-exposure --spec runs/exposure.private.json` |
+| Prepare a base detector | `C0_initialization.example.json`, `C1_initialization.example.json` or `C2_initialization.example.json` | `cira initialize --spec runs/initialization.private.json` |
 
 D is for fitting, V for selection, A for release audit and T for reporting.
 
@@ -48,16 +54,17 @@ Keep SOURCE training, SOURCE validation and U disjoint by image, scene, base and
 
 ## Select and bind a configuration
 
-In the [bindings template](../configs/paper/bindings.example.json), supply paths and SHA-256 hashes for checkpoints, registries, detector configurations and contact traces. Set the resource profile and limits per cell. Physical runs require four node endpoints and a shared start time.
+In a copy of `runs/configs/bindings.example.json`, supply paths and SHA-256 hashes for checkpoints, registries, detector configurations and contact traces. Each file binding has two fields, `path` and `sha256`. Use the key `dataset/detector/initialization/seed` for each cell. Set the resource profile and limits per cell. Physical runs require four node endpoints and a shared start time.
 
 ```bash
 cira matrix --blocks dev BDD_dev --output runs/dev.json
 cira compile --matrix runs/dev.json --bindings runs/bindings.private.json --output runs/dev-plan
 ```
 
-Fill the [development lock](../configs/paper/dev_lock.example.json) with the selected settings before compiling the jobs.
+Review `runs/dev-plan/compiled.json` for blocked inputs. Use the [job command](#run-a-bound-job) with this development plan first. Record their selected settings in a copy of `runs/configs/dev_lock.example.json`. Select the evaluation blocks, freeze the plan and confirm that every preflight check passes before launching a formal run.
 
 ```bash
+cira matrix --blocks primary BDD --output runs/matrix.json
 cira dev-lock --spec runs/dev-lock.private.json --output runs/dev-lock.json
 cira freeze-matrix --matrix runs/matrix.json --lock runs/dev-lock.json --output runs/locked.json
 cira preflight --bindings runs/bindings.private.json --configs runs/configs --output runs/preflight.json

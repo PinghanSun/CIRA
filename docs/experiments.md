@@ -35,11 +35,15 @@ cira-runtime decision-audit --spec runs/actions.private.json --output runs/repla
 
 Each executed priority choice is replayed twice over its recorded candidate pool with the original tie order. The second replay sets the predicted mean to zero while retaining the coverage term. The pooled fraction divides changed choices by eligible priority choices. It excludes cold starts and terminal stops. A missing pool, mismatched replay or empty denominator leaves the pooled fraction undefined. This diagnostic measures selection sensitivity. Independent trajectories measure the effect on deployed AP.
 
+For a paired receiver comparison, reuse the exact published package files and compare their hashes. Publication timestamps enter the version identity and can change the order of tied cold-start proposals even with identical tensors. Check the candidate sets and selected proposals before attributing a change in AP to the predictor. Record actual update counts and remaining budgets.
+
 ## Fixed-parent interventions
 
-The [E3 composition comparison](../configs/paper/E3_configuration_composition.example.json) provides two example port masks and equal peer mass in the occupied ports. Bind the intended configurations and peer mass before evaluation. The [E4 receiving comparison](../configs/paper/E4_receiving_weights.example.json) compares receiving rules with the same donor versions.
+Use the [local export](workflow.md#configuration-guide) under `runs/configs/` for these templates.
 
-Bind the [E5 template](../configs/paper/E5_parameter_inheritance.example.json) to a parent selected before reading T. Supply its exact hash, package versions, snapshot time and the locked settings for the run.
+The template `E3_configuration_composition.example.json` provides two example port masks and equal peer mass in the occupied ports. Bind the intended configurations and peer mass before evaluation. The template `E4_receiving_weights.example.json` compares receiving rules with the same donor versions.
+
+Bind `E5_parameter_inheritance.example.json` to a parent selected before reading T. Supply its exact hash, package versions, snapshot time and the locked settings for the run.
 
 ```bash
 cira-runtime mechanism --spec runs/inheritance.private.json
@@ -55,3 +59,20 @@ All four branches retain structure, fitting settings and peer membership. They u
 | cold_local | reinitialized | zero |
 
 The decision file is written before T is read. The output directory includes initial and fitted checkpoints for successful branches. The paired readout uses the four held-out scores in table order, a, b, c and d. It reports a−b, a−c, a−d and the interaction a−b−c+d. Failed fits, unequal schedules, zero updates and ineffective resets are ineligible. Equal update counts can still have different costs.
+
+
+## Software tests
+
+Run the test suite from a source checkout with the development dependencies installed.
+
+```sh
+python -m pip install -e ".[yolo,plots,dev]"
+python -m unittest discover -s tests -q
+```
+
+For a CPU-only check of the runtime, the following commands exercise a small fixture with seeded random tensors. The output is for software testing only.
+
+```sh
+cira-check suite --clients 2 --stages 2 --output runs/example
+python verify.py --suite runs/example --output runs/check
+```

@@ -23,3 +23,30 @@ jobs:
           cira matrix --receiver-study core --output runs/receiver/core.json
           cira matrix --receiver-study extended --output runs/receiver/extended.json
           python -m softcas.verify_releases
+      - name: Check the installed package outside the checkout
+        run: |
+          printf '{}\n' > configs/unlisted.json
+          printf '{}\n' > configs/check.private.json
+          python -m pip wheel --no-deps . -w "$RUNNER_TEMP/wheels"
+          python -m pip install --no-deps --force-reinstall "$RUNNER_TEMP"/wheels/cira-*.whl
+          cd "$RUNNER_TEMP"
+          cira export --output exported
+          cira-check check-config
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          from softcas.paths import configuration_root
+
+          root = configuration_root()
+          assert root.name == "_configs"
+          assert not (root / "unlisted.json").exists()
+          assert not (root / "check.private.json").exists()
+          expected = Path(os.environ["GITHUB_WORKSPACE"]) / "tests/protocol_sha256.json"
+          actual = {
+              f.name: hashlib.sha256(f.read_bytes()).hexdigest()
+              for f in Path("exported").iterdir()
+          }
+          assert actual == json.loads(expected.read_bytes())
+          PY
