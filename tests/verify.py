@@ -15,7 +15,7 @@ from softcas.controller import Ridge
 from softcas.state import State, Package, canonical
 from softcas.tables import export_tables
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / "artifacts"
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 import copy
 import itertools
+import re
 import json
 from pathlib import Path
 from .state import digest
@@ -500,7 +501,13 @@ def bdd_domain(attributes):
     return None
 
 
-def export(directory, config_root):
+TEMPLATE_GROUPS = ("baselines", "data", "devices", "studies")
+
+
+def export(directory, config_root, *, group=None):
+    """Export the frozen protocol or a selected group of optional templates."""
+    if group is not None and group not in TEMPLATE_GROUPS:
+        raise ValueError("Unknown template group")
     root = Path(directory)
     if root.exists() and any(root.iterdir()):
         raise FileExistsError("Export directory must be new or empty")
@@ -512,6 +519,20 @@ def export(directory, config_root):
             encoding="utf-8",
             newline="\n",
         )
+
+    if group is not None:
+        catalog = Path(config_root) / "templates" / f"{group}.json"
+        templates = json.loads(catalog.read_bytes())
+        for name in templates:
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+[.]example[.]json", name):
+                raise ValueError("Invalid template filename")
+        for name, value in templates.items():
+            save(name, value)
+        return {
+            "directory": str(root.resolve()),
+            "group": group,
+            "files": len(templates),
+        }
 
     save("protocol.json", settings())
     save("matrix.json", build_matrix())

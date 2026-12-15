@@ -1,0 +1,191 @@
+{
+  "calibration.example.json": {
+    "config": "configs/windows_5080.json",
+    "checkpoint": "assets/bases/YOLOv8n_8cls.pt",
+    "detector_config": "configs/detector.example.json",
+    "registry": "data/ACDC/registry_9001.json",
+    "client": "0",
+    "stage": 1,
+    "seed": 9001,
+    "states": [],
+    "packages": [],
+    "composition_sets": [],
+    "include_search_grid": true,
+    "output": "profiles/5080_ACDC_YOLOv8n_development.json"
+  },
+  "diagnostic.example.json": {
+    "formal": false,
+    "config": "configs/windows_5080.json",
+    "checkpoint": "assets/bases/YOLOv8n_8cls.pt",
+    "detector_config": "configs/detector.example.json",
+    "registry": "data/ACDC/registry_1001.json",
+    "client": "0",
+    "stage": 2,
+    "domain": "SET_ACTUAL_SECOND_DOMAIN",
+    "output": "runs/diagnostics/ACDC_1001_client0",
+    "diagnostic": {
+      "development_record_sha256": null,
+      "structures": [],
+      "h": {
+        "lr": 0.001,
+        "residual": 0.001
+      },
+      "peer_packages": [],
+      "receiving_coefficients": {},
+      "snapshot_time": null,
+      "initialization_seed": 1001,
+      "fit_steps": null,
+      "budget": {
+        "F": 100000000000000,
+        "E": 0,
+        "B": 0,
+        "W": 3600
+      }
+    }
+  },
+  "job.example.json": {
+    "name": "ACDC_YOLOv8n_SoftCAS_development_9001",
+    "dataset": "ACDC",
+    "detector": "YOLOv8n",
+    "method": "softcas",
+    "ablation": "none",
+    "seed": 9001,
+    "formal": false,
+    "config": "configs/windows_5080.json",
+    "checkpoint": "assets/bases/YOLOv8n_8cls.pt",
+    "detector_config": "configs/detector.example.json",
+    "registry": "data/ACDC/registry_9001.json",
+    "registry_id": "ACDC_9001",
+    "clients": [
+      "0",
+      "1",
+      "2",
+      "3"
+    ],
+    "contact_trace": "configs/contacts.example.json",
+    "output": "runs/ACDC_YOLOv8n_SoftCAS_development_9001",
+    "overrides": {}
+  },
+  "orin_nano8gb_agent.example.json": {
+    "device_id": "jetson-orin-nano-8gb",
+    "jetpack_expected": null,
+    "sku_expected": "Jetson Orin Nano 8GB",
+    "runtime": {
+      "device": "cuda:0",
+      "precision": "float32",
+      "family": "jetson_orin",
+      "deterministic": true,
+      "allow_tf32": false,
+      "channels_last": false,
+      "seed": 1001
+    },
+    "executor": "torch",
+    "trt_fp16": false,
+    "trt_workspace_bytes": 1073741824,
+    "engine_store": "/data/softcas/engines",
+    "job_store": "/data/softcas/jobs",
+    "publication_store": "/data/softcas/published",
+    "bases": {},
+    "registries": {},
+    "cache_bytes": 134217728,
+    "worker_memory_bytes": null,
+    "operational_memory_fraction": 0.75,
+    "minimum_free_bytes": 0,
+    "cuda_memory_bytes": null,
+    "measurement_repeats": 200,
+    "measurement_warmup": 50,
+    "worker_budget": {
+      "F": 100000000000000,
+      "E": 0,
+      "B": 1073741824,
+      "W": 1800
+    },
+    "serving_budget": {
+      "F": 100000000000000,
+      "E": 0,
+      "B": 107374182400,
+      "W": 86400
+    },
+    "meter": {
+      "strict": false,
+      "enforce_F": true,
+      "overrides": {}
+    },
+    "source_payload_quota": 1073741824,
+    "maximum_bundle_bytes": 268435456,
+    "maximum_bundle_expanded_bytes": 536870912,
+    "maximum_log_bytes": 16777216,
+    "maximum_job_store_bytes": 10737418240,
+    "maximum_engine_store_bytes": 4294967296,
+    "job_timeout_seconds": 1800,
+    "bind": "0.0.0.0",
+    "port": 18770,
+    "token_env": "SOFTCAS_PEER_TOKEN"
+  },
+  "physical_node.example.json": {
+    "name": "ACDC_node0_development",
+    "dataset": "ACDC",
+    "detector": "YOLOv8n",
+    "method": "softcas",
+    "ablation": "none",
+    "seed": 9001,
+    "formal": false,
+    "config": "configs/windows_5080.json",
+    "checkpoint": "assets/bases/YOLOv8n_8cls.pt",
+    "detector_config": "configs/detector.example.json",
+    "registry": "data/ACDC/registry_9001.json",
+    "registry_id": "ACDC_9001",
+    "clients": [
+      "0"
+    ],
+    "federation_clients": [
+      "0",
+      "1",
+      "2",
+      "3"
+    ],
+    "epoch_start_unix": null,
+    "external_peers": {
+      "1": {
+        "host": "",
+        "port": 18760
+      },
+      "2": {
+        "host": "",
+        "port": 18760
+      },
+      "3": {
+        "host": "",
+        "port": 18760
+      }
+    },
+    "contact_trace": "configs/contacts.example.json",
+    "output": "runs/physical_node0_development",
+    "overrides": {
+      "transport": {
+        "bind": "0.0.0.0"
+      }
+    }
+  },
+  "predict_orin.example.json": {
+    "agent_config": "configs/jetson_orin.json",
+    "deployment_id": "SET_TRAJECTORY_NAMESPACE-0",
+    "images": [
+      "/data/example.png"
+    ],
+    "output": "/data/softcas/predictions.json"
+  },
+  "target_status.example.json": {
+    "host": "",
+    "port": 18770,
+    "token_env": "SOFTCAS_PEER_TOKEN",
+    "timeout_seconds": 15,
+    "deployment_id": "SET_TRAJECTORY_NAMESPACE-0",
+    "budget": {
+      "F": 0,
+      "E": 0,
+      "B": 1048576,
+      "W": 30
+    }
+  }
+}

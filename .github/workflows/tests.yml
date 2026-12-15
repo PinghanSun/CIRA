@@ -31,6 +31,9 @@ jobs:
           python -m pip install --no-deps --force-reinstall "$RUNNER_TEMP"/wheels/cira-*.whl
           cd "$RUNNER_TEMP"
           cira export --output exported
+          cira export --group studies --output templates
+          cira render --help
+          python -c "from softcas.render_results import render"
           cira-check check-config
           python - <<'PY'
           import hashlib
@@ -41,6 +44,7 @@ jobs:
 
           root = configuration_root()
           assert root.name == "_configs"
+          assert Path("templates/decision_audit.example.json").is_file()
           assert not (root / "unlisted.json").exists()
           assert not (root / "check.private.json").exists()
           expected = Path(os.environ["GITHUB_WORKSPACE"]) / "tests/protocol_sha256.json"

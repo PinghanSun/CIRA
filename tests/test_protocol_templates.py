@@ -55,6 +55,21 @@ class DetectorTemplateTests(unittest.TestCase):
             self.assertEqual(len(e3["configurations"]), 2)
             self.assertTrue(0 < e3["total_peer_mass"] < 1)
 
+    def test_optional_templates_export_separately_without_overwrite(self):
+        counts = {"data": 5, "devices": 7, "baselines": 4, "studies": 10}
+        with tempfile.TemporaryDirectory() as tmp:
+            for group, count in counts.items():
+                root = Path(tmp) / group
+                result = export(root, CONFIGS, group=group)
+                self.assertEqual(result["files"], count)
+                files = {p.name: json.loads(p.read_bytes()) for p in root.iterdir()}
+                catalog = CONFIGS / "templates" / f"{group}.json"
+                self.assertEqual(files, json.loads(catalog.read_bytes()))
+                with self.assertRaises(FileExistsError):
+                    export(root, CONFIGS, group=group)
+            with self.assertRaises(ValueError):
+                export(tmp, CONFIGS, group="../private")
+
     def test_release_export_digests(self):
         expected = json.loads(
             Path(__file__).with_name("protocol_sha256.json").read_bytes()

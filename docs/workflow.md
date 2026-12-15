@@ -9,7 +9,7 @@ python -m pip install -e ".[yolo]"
 cira export --output runs/configs
 ```
 
-The export contains 26 files. `protocol.json` records the class order, stages and evaluation rules. `matrix.json` lists planned jobs. The [export checksums](../tests/protocol_sha256.json) pin the file contents. The same files were previously checked in under `configs/paper/`. To use a new export, supply an empty directory and keep the old directory with the runs that used it.
+The export contains 26 files. `protocol.json` records the class order, stages and evaluation rules. `matrix.json` lists planned jobs. The [export checksums](../tests/protocol_sha256.json) pin the file contents. To use a new export, supply an empty directory and keep the old directory with the runs that used it.
 
 ### Training budgets
 
@@ -24,17 +24,9 @@ The default allows 100 fitting epochs across candidates and 16 attempts per clie
 
 The last two rows use cumulative budgets across four stages. Each unit allows two fitting epochs. The older `native_epochs.json` path still resolves to the default development settings. Keep the original method identifiers and retain existing locks with their corresponding jobs.
 
-### Optional examples
+### Optional templates
 
-The repository groups optional configuration examples by task. For older paths, find the same filename in the relevant directory below. Resolve paths beginning with `configs/` from the checkout root. Use a copy under `runs/` when filling in private values.
-
-| Task | Templates |
-| --- | --- |
-| Convert, partition or relocate local data | [Data preparation](../examples/data/) |
-| Calibrate a device or configure a node | [Devices](../examples/devices/) |
-| Bind a study or audit decisions | [Studies](../examples/studies/) |
-| Bind an external implementation | [Baseline setup](../examples/baselines/) |
-| Inspect the detector baseline settings | [Detector baselines](../configs/detector_baselines/) |
+Use `cira export --group data --output runs/data` to unpack only the data templates. The other groups are [devices](../configs/templates/devices.json), [studies](../configs/templates/studies.json) and [baselines](../configs/templates/baselines.json). Choose an empty output directory for each group. The [data](../configs/templates/data.json) templates and all other groups retain their original filenames on export. Resolve paths starting with `configs/` from the checkout root.
 
 ## Prepare the data and initialization
 
@@ -79,7 +71,14 @@ Use the assigned device's `paper_job_id` and `node_id` from `runs/compiled/compi
 cira run-job --plan runs/compiled/compiled.json --id JOB_ID --node-id NODE_ID
 ```
 
-### Build verified endpoint figures
+## Join results and build figures
+
+For each seed and method, list the node-level `trajectory.json` paths in the `node_results` array of `runs/join.private.json`. Each node's recorded output directory must be readable from the host doing the join.
+
+```sh
+cira-runtime join-nodes --spec runs/join.private.json --output runs/joined
+```
+
 
 Install the plotting dependencies with `python -m pip install -e ".[yolo,plots]"`. Use the final joined records from the formal four-client, four-stage experiment. Collect the private controller records and the corresponding evaluator files on a trusted machine. Prepare a local JSON specification with the following fields.
 
@@ -89,10 +88,10 @@ Install the plotting dependencies with `python -m pip install -e ".[yolo,plots]"
 | `trajectory_files` | An array of objects with `path` and `sha256` for each joined `trajectory.json`. Each object also contains a `test_matrix` object with `path` and `sha256` for the corresponding `test_matrix.jsonl`. |
 | `detections` | An object mapping each controller record's `detections.sha256` to the local path of its evaluator's `test_detections.json`. |
 | `seeds` | The declared numeric federation seeds for this comparison. |
-| `reference`, `comparators` | Optional reference method name and an array of comparison method names. |
+| `reference`, `comparators` | Use `softcas` for the full method. Comparators can include `softcas/no_handoff`, `softcas/no_gain` and `serial`. |
 
 ```sh
-python analysis/render_results.py --spec runs/figures.private.json --output runs/figures
+cira render --spec runs/figures.private.json --output runs/figures
 ```
 
 The renderer checks the job identity, coverage and file digests, recomputes each held-out score from detections, and compares the final equal-client SeenAP to the trajectory. It excludes incomplete runs, records their paths in the analysis and stops if no complete runs remain. Keep the original controller records under independent custody. Consistency checks alone cannot authenticate their origin.

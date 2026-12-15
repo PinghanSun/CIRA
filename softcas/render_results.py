@@ -1,10 +1,9 @@
 """Endpoint plots and tables."""
 
-import argparse, csv, json, math, sys
+import csv, json, math
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 from softcas.paper_runner import bind_file
 from softcas.detection_evidence import verify_detections
@@ -85,6 +84,14 @@ def replay_held_out(records, clients, seed, purpose, detections):
     return macro_endpoints(records, clients)[-1]["seen"]
 
 
+def endpoint_key(record):
+    """Keep the full method and each ablation separate within a paired seed."""
+    method = record["method"]
+    ablation = record["ablation"]
+    arm = method if ablation == "none" else f"{method}/{ablation}"
+    return record["cell"], arm, record["seed"]
+
+
 def render(spec, output):
     scope = spec.get("evidence_scope")
     if scope != "native_detector":
@@ -110,14 +117,12 @@ def render(spec, output):
         score = verified_seen(binding, r, spec.get("detections", {}))
         if r["seed"] not in seeds:
             raise ValueError("Unregistered federation seed")
-        cell = r["cell"]
-        key = (cell, r["method"], r["seed"])
+        key = endpoint_key(r)
+        cell, arm, seed = key
         if key in identities:
             raise ValueError("Reused endpoint cannot increase seed count")
         identities.add(key)
-        rows.append(
-            {"cell": cell, "method": r["method"], "seed": r["seed"], "seen": score}
-        )
+        rows.append({"cell": cell, "method": arm, "seed": seed, "seen": score})
     if not rows:
         raise ValueError("No complete endpoints")
     import matplotlib
@@ -235,12 +240,3 @@ def render(spec, output):
         encoding="utf-8",
     )
     return result
-
-
-if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("--spec", required=True)
-    p.add_argument("--output", required=True)
-    a = p.parse_args()
-    r = render(json.loads(Path(a.spec).read_text(encoding="utf-8-sig")), a.output)
-    print(json.dumps({"groups": len(r["summary"]), "output": a.output}))

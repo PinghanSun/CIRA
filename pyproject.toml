@@ -61,6 +61,10 @@ include-package-data = false
     "jetson_updates.json",
     "mechanism.example.json",
     "native_epochs.json",
+    "templates/baselines.json",
+    "templates/data.json",
+    "templates/devices.json",
+    "templates/studies.json",
     "windows_5080.json",
 ]
 

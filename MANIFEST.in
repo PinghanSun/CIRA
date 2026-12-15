@@ -1,6 +1,6 @@
-include README.md THIRD_PARTY_NOTICES.md
-include docs/workflow.md docs/experiments.md
-include analysis/render_results.py verify.py
+include README.md
+include docs/THIRD_PARTY_NOTICES.md docs/workflow.md docs/experiments.md
+include tests/verify.py tests/verify_detector_ports.py tests/learning_fixture.py
 include tests/coco_reference/LICENSE.txt tests/coco_reference/cocoeval.py
 include tests/coco_reference/SOURCE.json tests/protocol_sha256.json
 global-exclude *.py[cod] *.private.json

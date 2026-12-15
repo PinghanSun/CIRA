@@ -1,0 +1,95 @@
+{
+  "diffusion_preparation.example.json": {
+    "schema": "cira.diffusion_preparation_spec.v1",
+    "triples": {
+      "path": "",
+      "sha256": ""
+    },
+    "device": "",
+    "output": "",
+    "score_config": {
+      "dimensions": 7,
+      "categories": 2,
+      "hidden": 64,
+      "layers": 2,
+      "heads": 4
+    },
+    "predictor_config": {
+      "categories": 2,
+      "dataset_features": 512,
+      "hidden": 64
+    },
+    "diffusion_config": {
+      "sigma_min": 0.01,
+      "sigma_max": 10.0,
+      "steps": 100,
+      "guidance": 1.0,
+      "predictor_std": 0.1,
+      "target_performance": 1.0,
+      "seed": 9001
+    },
+    "iterations_per_phase": null,
+    "learning_rate": 2e-05,
+    "_note": "Illustrative detector-space preparation settings, not a native DEV lock. The actual SOURCE/DEV triples, device, paths and iteration count must be supplied. No author pretrained model or measured result is bundled."
+  },
+  "external_binding.example.json": {
+    "method": "DPFL",
+    "formal": true,
+    "repository_url": "BIND_VERIFIED_HTTPS_REPOSITORY_URL",
+    "qualification": "BIND_DETECTOR_QUALIFICATION_REPORT.json",
+    "runner": {
+      "argv": [
+        "BIND_ABSOLUTE_PYTHON_EXECUTABLE",
+        "BIND_ABSOLUTE_DETECTOR_RUNNER.py",
+        "--job",
+        "{job}",
+        "--result",
+        "{result}"
+      ],
+      "cwd": "BIND_ACTUAL_UPSTREAM_OR_PORT_CHECKOUT",
+      "files": [
+        "BIND_ABSOLUTE_DETECTOR_RUNNER.py"
+      ],
+      "timeout_seconds": 7200,
+      "environment": {}
+    },
+    "check_job": {
+      "dataset": "ControlledFog",
+      "detector": "YOLOv8n",
+      "interventions": {}
+    }
+  },
+  "external_qualification.example.json": {
+    "schema": "cira.external_qualification.v1",
+    "method": "DPFL",
+    "source_identity": null,
+    "validated": false,
+    "task": "object_detection",
+    "metric": "AP50:95",
+    "score_units": "fraction",
+    "datasets": [
+      "ControlledFog",
+      "ACDC"
+    ],
+    "detectors": [
+      "YOLOv8n",
+      "YOLO11n",
+      "YOLO26n"
+    ],
+    "checks": {
+      "algorithm_preserved": false,
+      "detector_loss_and_decode": false,
+      "D_only_fitting": false,
+      "V_only_selection": false,
+      "T_only_reporting": false,
+      "topology_and_history_declared": false,
+      "costs_and_failures_recorded": false,
+      "conditions_applied": false
+    },
+    "evidence": [],
+    "note": "Fill only from actual code review and detector-port integration evidence. This example is intentionally unqualified."
+  },
+  "external_source.example.json": {
+    "repository_url": "BIND_VERIFIED_HTTPS_REPOSITORY_URL"
+  }
+}

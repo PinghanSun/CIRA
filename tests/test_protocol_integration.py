@@ -401,16 +401,25 @@ class ExposureTests(unittest.TestCase):
 
 
 class AnalysisDeliveryTests(unittest.TestCase):
-    def module(self, name, relative):
-        import importlib.util
+    def test_receiver_arms_are_distinct_for_each_seed(self):
+        from softcas.paper_protocol import build_receiver_study
+        from softcas.render_results import endpoint_key
 
-        spec = importlib.util.spec_from_file_location(name, ROOT / relative)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
+        jobs = build_receiver_study("extended")["jobs"]
+        keys = set()
+        for job in jobs:
+            r = job["recipe"]
+            cell = f"{r['dataset']}/{r['detector']}"
+            keys.add(endpoint_key(dict(r, cell=cell)))
+        self.assertEqual(len(keys), len(jobs))
+        self.assertEqual(
+            {arm for _, arm, _ in keys},
+            {"softcas", "softcas/no_handoff", "softcas/no_gain", "serial", "DeModCL"},
+        )
 
     def test_report_rejects_non_detector_scopes_without_writing_tables(self):
-        render = self.module("scope_probe", "analysis/render_results.py").render
+        from softcas.render_results import render
+
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             for scope in (
@@ -427,7 +436,8 @@ class AnalysisDeliveryTests(unittest.TestCase):
                     self.assertFalse((root / "report").exists())
 
     def test_report_rejects_development_and_unbound_results(self):
-        render = self.module("binding_probe", "analysis/render_results.py").render
+        from softcas.render_results import render
+
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             recipe = next(
