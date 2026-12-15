@@ -1,6 +1,8 @@
 # Numerical studies
 
-## Tables
+## Companion tables
+
+The archived continuation, time-budget and revisit tables contain model estimates. Recomputing their summaries does not train or evaluate a detector.
 
 Extract `CIRA_Companion_Data.zip` into `runs/companion`.
 
@@ -17,15 +19,6 @@ python -m softcas.paper_cli matrix --receiver-study extended --output runs/recei
 ```
 
 For detector jobs, bind local inputs using the [detector workflow](workflow.md).
-
-## Continuation, time budgets and domain revisits
-
-The continuation model uses preset endpoint contrasts.
-
-```bash
-python studies/continuation/generate.py --core-matrix runs/receiver/core.json --extended-matrix runs/receiver/extended.json --output runs/continuation
-python studies/time_and_revisits/generate.py --inputs runs/continuation/tables.json --output runs/time_revisit_tables.json
-```
 
 ## Reduced feature model
 
