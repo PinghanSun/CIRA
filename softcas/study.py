@@ -110,13 +110,11 @@ def build_study(spec):
             )
             identity = hashlib.sha256(canonical(recipe)).hexdigest()
             if identity not in trajectories:
-                blockers = ["native input/calibration/topology bindings not verified"]
+                blockers = ["Verify native input, calibration and topology bindings"]
                 if not selection_locked:
                     blockers.append("development selection is an unlocked example")
                 if method in EXTERNAL:
-                    blockers.append(
-                        "external native adapter and qualification not implemented"
-                    )
+                    blockers.append("Implement and qualify the external native adapter")
                 trajectories[identity] = dict(
                     id=identity,
                     recipe=recipe,

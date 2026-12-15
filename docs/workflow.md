@@ -94,7 +94,7 @@ Install the plotting dependencies with `python -m pip install -e ".[yolo,plots]"
 cira render --spec runs/figures.private.json --output runs/figures
 ```
 
-The renderer checks the job identity, coverage and file digests, recomputes each held-out score from detections, and compares the final equal-client SeenAP to the trajectory. It excludes incomplete runs, records their paths in the analysis and stops if no complete runs remain. Keep the original controller records under independent custody. Consistency checks alone cannot authenticate their origin.
+The renderer checks job identity, coverage and file digests. It recomputes held-out scores from detections and compares the final SeenAP, averaged equally across clients, with the recorded value. It lists incomplete runs separately and requires at least one complete run to produce figures. Keep original controller records under independent custody and verify their provenance separately.
 
 ## Verify held-out detections
 
@@ -104,4 +104,4 @@ For each native T evaluation the target stores `test_detections.json` under its 
 cira verify-detections --evidence TARGET_JOB_DIR/test_detections.json --test-record STAGE_DIR/independent_test.json
 ```
 
-The verifier checks the checksum and identity fields before recomputing the AP report from per-image boxes, scores and labels. This tests consistency with a trusted controller record. It does not authenticate the origin of that record. Keep the detection file private because it contains annotations. Account for its size when provisioning the job store. Older runs that saved only AP cannot be replayed by this command.
+The verifier checks the file checksum and identity fields against a trusted controller record, then recomputes AP from per-image boxes, scores and labels. Replay requires the original detections alongside the AP summary. Reserve space for the detection file and keep it private because it contains annotations.

@@ -1,4 +1,4 @@
-"""Independent-development calibration command; not executed during authoring."""
+"""Calibrate detector costs on an independent development split."""
 
 from __future__ import annotations
 import json

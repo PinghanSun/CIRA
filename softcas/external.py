@@ -325,7 +325,7 @@ def _validate_result(raw, job, directory):
         for key in ("seen", "current", "forget", "bwt", "minimum_client_seen"):
             if raw.get(key) is not None:
                 raise ValueError(
-                    "Incomplete external trajectories must not fabricate endpoint scores"
+                    "Leave endpoint scores null for incomplete external trajectories"
                 )
             result[key] = None
     return result

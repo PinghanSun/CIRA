@@ -23,7 +23,7 @@ Follow the [detector workflow](workflow.md) to bind images, annotations, checkpo
 
 Compare the full policy with `no_gain` and `no_handoff` in separate trajectories with the same initial model, split, seed, stage order, contact opportunities and budget limits. Record actual update counts and release outcomes. Summarize paired final seen-domain AP by federation seed. Client stages within a trajectory are dependent.
 
-Formal detector runs check the active classification projections at every detection scale. A class with all-zero output weights has a constant logit for that scale. If all scales put its constant probability at or below the decoding threshold, upstream adapters cannot recover the class. The run stops and identifies the affected label. Passing this check gives no guarantee of recall.
+Formal runs check the frozen classifier at each detection scale. When a class has all-zero output weights, its bias alone sets its score at that scale. If the score is fixed at or below the decoding threshold at every scale, the run stops and reports the affected label. This check tests whether a class can clear the threshold. Measure recall separately on held-out images.
 
 ## Decision replay
 
