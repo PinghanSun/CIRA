@@ -123,7 +123,14 @@ class CurrentProtocolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "export"
             export(out, ROOT / "configs")
-            self.assertEqual(len(list(out.glob("native*.json"))), 9)
+            expected = {
+                f"detector_{epochs}epochs_{attempts}attempts.json"
+                for epochs in (50, 100, 200)
+                for attempts in (8, 16, 32)
+            }
+            self.assertEqual(
+                {path.name for path in out.glob("detector_*.json")}, expected
+            )
             matrix = build_matrix(blocks=["BDD"])
             plan = compile_matrix(matrix, {}, ROOT / "configs", Path(t) / "compiled")
             self.assertEqual((plan["ready"], plan["blocked_count"]), (0, 25))
