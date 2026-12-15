@@ -213,7 +213,7 @@
     "B": 10737418240,
     "W": 86400
   },
-  "proposal_protocol": "native_r1000",
+  "proposal_protocol": "native_epochs",
   "fitting": {
     "unit": "epochs",
     "stage_epochs": 50,

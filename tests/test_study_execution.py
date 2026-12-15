@@ -48,7 +48,7 @@ class StudyExecutionTests(unittest.TestCase):
         )
         cfg = load_config(ROOT / "configs/fixture.json")
         cfg.update(
-            proposal_protocol="native_r1000",
+            proposal_protocol="native_epochs",
             fitting=dict(
                 unit="epochs", stage_epochs=500, local_epochs=32, receiving_epochs=16
             ),

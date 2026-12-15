@@ -6,6 +6,7 @@ from dataclasses import dataclass, asdict, replace
 from .state import Structure, FitSettings, State, digest
 from .resources import Cost
 
+NATIVE_PROPOSALS = "native_epochs"
 TYPES = ("configuration", "cached", "acquisition", "import")
 
 

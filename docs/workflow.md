@@ -1,5 +1,25 @@
 # Detector workflow
 
+## Select a budget
+
+The proposal protocol `native_epochs` specifies how fitted candidates consume optimizer steps. The budget is a separate setting.
+
+| Template | Epochs per client per stage | Attempt cap | Local / membership block caps |
+| --- | ---: | ---: | ---: |
+| [Default development](../configs/native_epochs.json) | 100 | 16 | 8 / 4 |
+| [Development grid](../configs/paper/) | 50, 100, 200 | 8, 16, 32 | 8 / 4 |
+| [Archived budget 300](../configs/native_rounds_300.json), [500](../configs/native_rounds_500.json), [1000](../configs/native_rounds_1000.json) | 150, 250, 500 | 64 | 32 / 16 |
+| [Extended development](../configs/native_rounds_2000.development.json) | 1000 | 48 | 32 / 16 |
+
+Only the last two rows use a cumulative budget across four stages. Each budget unit permits two fitting epochs. Communication events are counted separately. The archived matrix and context examples retain their original budget.
+
+### Updating a local configuration
+
+- Start from the new template and reapply local asset paths and calibrated limits. For an older `native_r<budget>` file, use the corresponding `native_rounds_<budget>` file to preserve the schedule.
+- Use `native_epochs` for `proposal_protocol` and `native_detector_selection` for the native development selection scope. Keep software fixture locks separate.
+- Regenerate job matrices and development locks from their inputs. The protocol digest changed. Preserve original plans and locks alongside completed runs for reproducibility.
+- The example binding inventory uses `budget_rounds_<budget>.json` paths. Set the paths in your private copy to the actual local asset names.
+
 ## Prepare the data and initialization
 
 ```bash

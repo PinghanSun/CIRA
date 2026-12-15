@@ -59,13 +59,35 @@ def confirm_interval(summary, published):
         rounded(actual, expected)
 
 
+def response_series(files):
+    """Identify one response-model series from the companion catalog."""
+    marker = "_strict_preset_pairs.csv"
+    prefixes = [name.removesuffix(marker) for name in files if name.endswith(marker)]
+    if len(prefixes) != 1 or not prefixes[0]:
+        raise ValueError("Expected one numerical response series in the data catalog")
+    prefix = prefixes[0]
+    for suffix in (
+        "endpoints",
+        "ledger",
+        "label_attribution",
+        "domain_scores",
+        "client_stage_scores",
+        "search_replay",
+    ):
+        if f"{prefix}_{suffix}.csv" not in files:
+            raise ValueError(f"Missing {suffix} in numerical response series {prefix}")
+    return prefix
+
+
 def check_manifest():
     for line in (ROOT / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
         digest, name = line.split("  ", maxsplit=1)
         assert sha256((ROOT / name).read_bytes()).hexdigest() == digest, name
     with (ROOT / "data_catalog.csv").open(encoding="utf-8", newline="") as file:
-        for row in DictReader(file):
+        catalog = list(DictReader(file))
+        for row in catalog:
             assert len(read(row["file"])) == int(row["rows"]), row["file"]
+    return response_series([row["file"] for row in catalog])
 
 
 def allocations():
@@ -113,8 +135,8 @@ def allocations():
     }
 
 
-def r1000():
-    rows = read("r1000_endpoints.csv")
+def numerical_response(series):
+    rows = read(f"{series}_endpoints.csv")
     by_cell = group(rows, "dataset", "profile", "method")
     seeds = {str(seed) for seed in range(1001, 1006)}
     assert len(by_cell) == 84 and len(rows) == 420
@@ -159,7 +181,7 @@ def r1000():
         interval = paired_interval(differences)
         confirm_interval(interval, summary)
         summaries[f"{dataset}/{profile}"] = interval
-    costs = {r["run_id"]: r for r in read("r1000_ledger.csv")}
+    costs = {r["run_id"]: r for r in read(f"{series}_ledger.csv")}
     assert costs.keys() == {r["run_id"] for r in rows}
     resources = {}
     for label in ("CIRA", "Serial"):
@@ -183,7 +205,7 @@ def r1000():
     rounded(resources["CIRA"]["transfer_MiB"], 28.33)
     rounded(resources["Serial"]["transfer_MiB"], 42.23)
 
-    mapping = read("r1000_label_attribution.csv")
+    mapping = read(f"{series}_label_attribution.csv")
     labels = {"Fixed-collab": "Fixed collab.", "Local-NAS-HPO": "Local NAS/HPO"}
     indexed = {key(r, "dataset", "profile", "seed", "method"): r for r in rows}
     assert len({r["run_id"] for r in rows}) == len(rows)
@@ -274,11 +296,11 @@ def s4_example(endpoints, domains):
     return {"rain_score": scores[2], "estimated_pflop": pflop}
 
 
-def stage_scores():
-    endpoints = {r["run_id"]: r for r in read("r1000_endpoints.csv")}
+def stage_scores(series):
+    endpoints = {r["run_id"]: r for r in read(f"{series}_endpoints.csv")}
     fields = ("run_id", "stage", "client")
-    domains = group(read("r1000_domain_scores.csv"), *fields)
-    stages = read("r1000_client_stage_scores.csv")
+    domains = group(read(f"{series}_domain_scores.csv"), *fields)
+    stages = read(f"{series}_client_stage_scores.csv")
     expected = {
         (run, str(stage), str(client))
         for run in endpoints
@@ -288,7 +310,7 @@ def stage_scores():
     assert domains.keys() == {key(r, *fields) for r in stages} == expected
     assert len(stages) == len(expected)
 
-    four_domain_file = "r1000_acdc_four_domain_inputs.csv"
+    four_domain_file = f"{series}_acdc_four_domain_inputs.csv"
     acdc = {}
     if (DATA / four_domain_file).is_file():
         inputs = read(four_domain_file)
@@ -351,8 +373,8 @@ def stage_scores():
     }
 
 
-def continuation():
-    strict = read("r1000_strict_preset_pairs.csv")
+def continuation(series):
+    strict = read(f"{series}_strict_preset_pairs.csv")
     strict_intervals = {}
     for k, g in group(strict, "dataset", "profile", "control").items():
         values = [number(r, "full_score") - number(r, "control_score") for r in g]
@@ -463,8 +485,8 @@ def continuation():
     }
 
 
-def replay():
-    events = read("r1000_search_replay.csv")
+def replay(series):
+    events = read(f"{series}_search_replay.csv")
     outcomes = Counter(r["status"] for r in events)
     assert outcomes == {"completed": 5298, "failed": 462}
     assert sum(r["action"] == "Import" for r in events) == 366
@@ -835,13 +857,15 @@ def main():
     if not __debug__:
         parser.error("Run recomputation with Python assertions enabled")
     set_data_root(args.data_root)
-    check_manifest()
+    series = check_manifest()
     report = {
+        "evidence_scope": "numerical companion summaries and allocation checks",
+        "response_series": series,
         "detector_protocol_allocations": allocations(),
-        "r1000": r1000(),
-        "stage_scores": stage_scores(),
-        "continuation": continuation(),
-        "replay": replay(),
+        "numerical_response": numerical_response(series),
+        "stage_scores": stage_scores(series),
+        "continuation": continuation(series),
+        "replay": replay(series),
         "time_budget": timing(),
         "reduced_feature_model": reduced_features(),
         "bdd_revisits": bdd(),

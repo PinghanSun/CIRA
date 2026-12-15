@@ -6,6 +6,7 @@ build/
 dist/
 .ruff_cache/
 .pytest_cache/
+/Ultralytics/
 .coverage
 htmlcov/
 runs/

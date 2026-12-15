@@ -373,7 +373,8 @@
     ]
   },
   "legacy_numerical": {
-    "reference": "R1000",
+    "reference": "numerical_response",
+    "budget_coordinates": 1000,
     "main_controller": "Q2",
     "lambda": 10.0,
     "native_local_block_epochs": 32,

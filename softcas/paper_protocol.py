@@ -232,7 +232,8 @@ def settings():
             ],
         },
         "legacy_numerical": {
-            "reference": "R1000",
+            "reference": "numerical_response",
+            "budget_coordinates": 1000,
             "main_controller": "Q2",
             "lambda": 10.0,
             "native_local_block_epochs": 32,
@@ -480,7 +481,7 @@ def native_config(
         raise ValueError("Use the registered native DEV grid")
     if method not in INTERNAL:
         raise ValueError("External methods use their independent baseline runner")
-    p = _read_config(Path(config_root) / "native_r1000.json")
+    p = _read_config(Path(config_root) / "native_epochs.json")
     p.update(
         seed=seed,
         method=method,

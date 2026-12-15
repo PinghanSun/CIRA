@@ -5,7 +5,7 @@ import math
 import random
 from dataclasses import asdict, dataclass
 import numpy as np
-from .actions import TYPES
+from .actions import NATIVE_PROPOSALS, TYPES
 
 
 @dataclass(frozen=True)
@@ -299,7 +299,7 @@ class Selector:
             or set(type_order) != set(TYPES)
         ):
             raise ValueError("Explicit scheduling enumeration/order required")
-        if proposal_protocol not in ("legacy", "native_r1000"):
+        if proposal_protocol not in ("legacy", NATIVE_PROPOSALS):
             raise ValueError("Unknown proposal protocol")
         self.cold_order, self.type_order = tuple(cold_order), tuple(type_order)
         self.kappa, self.epsilon, self.policy, self.no_gain = (
@@ -372,12 +372,12 @@ class Selector:
                 for r in ranked
                 if r[0].kind == "fresh" and not archive.items[r[0].parent].state.C
             ]
-            if self.proposal_protocol == "native_r1000":
+            if self.proposal_protocol == NATIVE_PROPOSALS:
                 self.local_fresh_offered = True
             if local:
                 self.local_fresh_offered = True
                 return local[0], "cold_local_fresh"
-        if self.proposal_protocol == "native_r1000":
+        if self.proposal_protocol == NATIVE_PROPOSALS:
             while self.cold_index < len(self.cold_order):
                 t = self.cold_order[self.cold_index]
                 self.cold_index += 1

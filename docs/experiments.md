@@ -1,8 +1,14 @@
 # Numerical studies
 
-## Tables
+These scripts reproduce numerical response models and reduced-feature diagnostics. The continuation model uses prescribed endpoint differences. The time and revisit models generate response trajectories and resource estimates. Their outputs do not establish measured detector AP, hardware performance or the effect of an ablation.
 
-Extract `CIRA_Companion_Data.zip` into `runs/companion`.
+Use the [detector workflow](workflow.md) for training and evaluating detectors.
+
+## Companion tables
+
+Supply the companion archive separately. Extract `CIRA_Companion_Data.zip` into `runs/companion` with `SHA256SUMS.txt`, `data_catalog.csv` and `data/` at its root. Keep the original file names and checksums. The script identifies the response series from the catalog entry ending in `_strict_preset_pairs.csv` and requires the corresponding tables to share its prefix.
+
+The JSON report uses the stable key `numerical_response`. The `response_series` field records the original series identifier for tracing the source tables.
 
 ```bash
 python analysis/recompute.py --data-root runs/companion
@@ -20,7 +26,7 @@ For detector jobs, bind local inputs using the [detector workflow](workflow.md).
 
 ## Continuation, time budgets and domain revisits
 
-The continuation model uses preset endpoint contrasts.
+The commands below read the job descriptions to generate numerical scenarios. They do not execute the listed detector jobs.
 
 ```bash
 python studies/continuation/generate.py --core-matrix runs/receiver/core.json --extended-matrix runs/receiver/extended.json --output runs/continuation

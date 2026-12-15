@@ -24,7 +24,7 @@ class FittingProtocolTests(Fixture):
 
     def native(self):
         self.c.update(
-            proposal_protocol="native_r1000",
+            proposal_protocol="native_epochs",
             fitting={
                 "unit": "epochs",
                 "stage_epochs": 2,
@@ -177,5 +177,5 @@ class ConfigProtocolTests(Fixture):
             "local_epochs": 32,
             "receiving_epochs": 16,
         }
-        with self.assertRaisesRegex(ValueError, "native_r1000"):
+        with self.assertRaisesRegex(ValueError, "native_epochs"):
             validate_config(config)

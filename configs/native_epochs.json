@@ -1,18 +1,14 @@
 {
   "extends": "jetson_updates.json",
   "purpose": "DEVELOPMENT",
-  "proposal_protocol": "native_r1000",
+  "proposal_protocol": "native_epochs",
   "fitting": {
     "unit": "epochs",
-    "stage_epochs": 500,
-    "local_epochs": 32,
-    "receiving_epochs": 16
+    "stage_epochs": 100,
+    "local_epochs": 8,
+    "receiving_epochs": 4
   },
-  "round_budget": {
-    "per_client": 1000,
-    "stages": 4,
-    "epochs_per_round": 2
-  },
+  "round_budget": null,
   "fit_batch_size": 8,
   "evaluation_batch_size": 1,
   "optimizer": {
@@ -24,7 +20,7 @@
     "eps": 1e-08,
     "weight_decay": 0
   },
-  "attempts": 64,
+  "attempts": 16,
   "archive_capacity": 8,
   "proposals_per_type": 3,
   "max_external_paths": 12,
@@ -40,7 +36,7 @@
   "budgets": {
     "search": {
       "F": 0,
-      "E": 65,
+      "E": 17,
       "B": 33554432,
       "W": 0
     },

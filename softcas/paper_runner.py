@@ -116,7 +116,12 @@ def compile_matrix(matrix, bindings, config_root, output):
             validate_registry(registry["records"], formal, **registry_options(registry))
             if registry.get("exposure_policy", "single_exposure") != r["exposure"]:
                 raise ValueError("Stream exposure policy differs from recipe")
-            cfg = _read_config(Path(config_root) / "native_r1000.json")
+            template = (
+                "native_rounds_1000.json"
+                if r["phase"] == "archived_round_protocol"
+                else "native_epochs.json"
+            )
+            cfg = _read_config(Path(config_root) / template)
             cfg = merge_dict(cfg, cell.get("overrides", {}))
             cfg.update(
                 seed=r["seed"],

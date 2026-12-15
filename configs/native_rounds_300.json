@@ -1,5 +1,5 @@
 {
-  "extends": "native_r1000.json",
+  "extends": "native_rounds_1000.json",
   "fitting": {
     "stage_epochs": 150
   },

@@ -7,7 +7,7 @@ import json
 import math
 from dataclasses import asdict, replace
 import numpy as np
-from .actions import Proposal, vary, TYPES
+from .actions import NATIVE_PROPOSALS, Proposal, vary, TYPES
 from .state import Structure, FitSettings, canonical
 from .resources import Cost
 
@@ -291,7 +291,7 @@ class ProposalFactory:
     def generate(self, archive, ledger):
         c, cache = self.c, self.exchange.cache
         method, ablation = c["method"], c["ablation"]
-        native = c.get("proposal_protocol", "legacy") == "native_r1000"
+        native = c.get("proposal_protocol", "legacy") == NATIVE_PROPOSALS
         allowed_family = (
             self.serial_family(archive, ledger) if method == "serial" else None
         )

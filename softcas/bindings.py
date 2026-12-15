@@ -11,6 +11,7 @@ from .state import canonical, digest, Structure, FitSettings
 from .storage import atomic_write
 from .study import GRID, SERIAL_RULES, build_study
 from .study_execution import (
+    NATIVE_DEV_SCOPE,
     binding_template,
     condition_key,
     condition_identity,
@@ -94,8 +95,8 @@ def lock_development(spec):
     base = Path(spec.get("base_directory", ".")).resolve()
     cells = spec["cells"]
     seeds = (9001, 9002, 9003)
-    protocol = spec.get("protocol", "native_paper_r1000")
-    if protocol not in ("native_paper_r1000", "software_fixture"):
+    protocol = spec.get("protocol", NATIVE_DEV_SCOPE)
+    if protocol not in (NATIVE_DEV_SCOPE, "software_fixture"):
         raise ValueError("Unknown native DEV protocol")
     if not isinstance(cells, dict) or not cells:
         raise ValueError(
@@ -189,7 +190,7 @@ def lock_development(spec):
         for fixed in choices.values():
             Structure(tuple(fixed["mask"]), fixed["ratio"])
             FitSettings(fixed["lr"], fixed["residual"])
-        if protocol == "native_paper_r1000" and choices != NATIVE_LOCAL_CANDIDATES:
+        if protocol == NATIVE_DEV_SCOPE and choices != NATIVE_LOCAL_CANDIDATES:
             raise ValueError(
                 "Native paper DEV selection requires the eight prespecified N-L01--N-L08 candidates"
             )

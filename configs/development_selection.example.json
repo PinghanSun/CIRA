@@ -1,5 +1,5 @@
 {
-  "protocol": "native_paper_r1000",
+  "protocol": "native_detector_selection",
   "base_directory": ".",
   "records": [],
   "cells": {

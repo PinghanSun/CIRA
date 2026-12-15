@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass, asdict, replace
 from pathlib import Path
 import torch
-from .actions import construct
+from .actions import NATIVE_PROPOSALS, construct
 from .backend import work
 from .controller import Archive, Scored, Ridge, Selector, make_encoder
 from .evaluation import EvaluationCache
@@ -418,7 +418,7 @@ def run_stage(
                 replace(a, estimate=a.estimate + feedback_reserve + close_reserve)
                 for a in proposals
             ]
-            if journal and config.get("proposal_protocol") == "native_r1000":
+            if journal and config.get("proposal_protocol") == NATIVE_PROPOSALS:
                 journal.emit(
                     "proposal_randomization",
                     attempt=len(actions),

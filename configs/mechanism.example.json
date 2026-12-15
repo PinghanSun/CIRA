@@ -1,6 +1,6 @@
 {
   "kind": "receiving",
-  "config": "configs/native_r1000.json",
+  "config": "configs/native_rounds_1000.json",
   "formal": false,
   "detector_config": "configs/detector_YOLOv8n.example.json",
   "checkpoint": "BIND/eight_class_frozen_base.pt",
