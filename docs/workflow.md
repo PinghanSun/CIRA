@@ -2,7 +2,7 @@
 
 ## Configuration guide
 
-Install from the repository root and export a fresh set of templates. If you already ran these commands in the [installation guide](../README.md#installation), reuse that directory.
+Use Python 3.12 from the repository root. Export the templates to a new or empty directory.
 
 ```sh
 python -m pip install -e ".[yolo]"
