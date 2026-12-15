@@ -89,7 +89,7 @@ def validate_config(d, formal=False):
             or d.get("fitting", {}).get("unit") != "epochs"
         ):
             raise ValueError(
-                f"Formal CIRA execution requires {NATIVE_PROPOSALS} and epoch fitting"
+                f"Formal CIRA execution requires {NATIVE_PROPOSALS} epoch semantics"
             )
         if d.get("flop_meter") != "scalar_ops_mac2_v1" or not d.get("meter", {}).get(
             "strict"
